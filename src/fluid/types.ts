@@ -37,7 +37,7 @@ export const DEFAULT_SOLVER_SETTINGS: SolverSettings = {
   viscosityIterations: 8,
   velocityDissipation: 1,
   dyeDissipation: 0.996,
-  curlStrength: 18,
+  curlStrength: 1,
 };
 
 export function chooseSimulationSize(
