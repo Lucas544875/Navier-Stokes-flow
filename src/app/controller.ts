@@ -322,7 +322,7 @@ export class AppController {
     }
     window.clearTimeout(this.inputTimer);
     this.inputTimer = window.setTimeout(() => {
-      const nextWord = sanitizeWord(this.elements.wordInput.value) || "FLOW";
+      const nextWord = sanitizeWord(this.elements.wordInput.value);
       this.word = nextWord;
       this.elements.wordInput.value = nextWord;
       this.glyphs = this.overlay.createPlacements(this.word, {

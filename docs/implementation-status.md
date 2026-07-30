@@ -14,12 +14,12 @@ Status values: `done`, `in progress`, `planned`.
 | Smooth text obstacle | done | 2× supersampled signed-distance field uploads as `r8unorm` |
 | Surface-normal boundary | done | Distance-field gradients preserve tangential flow on slopes |
 | Sharp text presentation | done | Independent glyph centers rendered on a high-DPI Canvas 2D overlay |
-| Text editing | done | Sanitized, debounced input uses transactional rebuild |
+| Text editing | done | Sanitized, debounced input preserves an empty obstacle state |
 | Glyph dragging | done | Each glyph moves independently; simulation awaits submitted boundary work |
 | Glyph rotation | done | Centre grabs translate; outer grabs rotate with a circular guide |
 | Pointer fluid input | done | Button-independent pointer motion injects velocity and dye |
 | Ambient forcing extension | done | Solver-independent `ForcingProgram` and replaceable default |
-| Automated unit/type/build checks | done | 23 tests plus typecheck and production build via `npm run verify` |
+| Automated unit/type/build checks | done | 24 tests plus typecheck and production build via `npm run verify` |
 | WebGPU browser smoke test | planned | Manual or Playwright-compatible GPU environment |
 | Performance tuning | planned | Stable frame pacing on representative desktop/mobile GPUs |
 | Final chaos art direction | planned | Replace/tune default forcing without solver changes |

@@ -47,16 +47,18 @@ export function createGlyphPlacements(
   height: number,
   center: NormalizedPoint,
 ): GlyphPlacement[] {
-  const safeWord = word || "FLOW";
-  const fontSize = fitGlyphFontSize(context, safeWord, width, height);
+  if (word.length === 0) {
+    return [];
+  }
+  const fontSize = fitGlyphFontSize(context, word, width, height);
   context.font = fontDeclaration(fontSize);
-  const advances = [...safeWord].map(
+  const advances = [...word].map(
     (character) => context.measureText(character).width,
   );
   const totalWidth = advances.reduce((sum, advance) => sum + advance, 0);
   let cursor = clamp(center.x, 0, 1) * width - totalWidth / 2;
 
-  return [...safeWord].map((character, id) => {
+  return [...word].map((character, id) => {
     const advance = advances[id] ?? 0;
     const placement: GlyphPlacement = {
       id,
@@ -79,7 +81,10 @@ export function layoutGlyphs(
   width: number,
   height: number,
 ): GlyphRenderLayout[] {
-  const fontSize = fitGlyphFontSize(context, word || "FLOW", width, height);
+  if (placements.length === 0) {
+    return [];
+  }
+  const fontSize = fitGlyphFontSize(context, word, width, height);
   context.font = fontDeclaration(fontSize);
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
@@ -134,17 +139,19 @@ export function fitGlyphFontSize(
   width: number,
   height: number,
 ): number {
-  const safeWord = word || "FLOW";
+  if (word.length === 0) {
+    return 1;
+  }
   const referenceSize = 100;
   context.font = fontDeclaration(referenceSize);
-  const measurements = [...safeWord].map((character) =>
+  const measurements = [...word].map((character) =>
     context.measureText(character),
   );
   const referenceWidth = measurements.reduce(
     (sum, measurement) => sum + measurement.width,
     0,
   );
-  const wordMetrics = context.measureText(safeWord);
+  const wordMetrics = context.measureText(word);
   const referenceHeight = Math.max(
     1,
     wordMetrics.actualBoundingBoxAscent +

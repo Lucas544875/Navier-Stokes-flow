@@ -136,7 +136,8 @@ different cursors, and rotation displays a circular guide.
 
 Text input is sanitized to printable Latin letters, numbers, spaces, hyphens,
 and underscores, limited to 18 characters. Updates are debounced before the
-same transactional obstacle rebuild is run.
+same transactional obstacle rebuild is run. An empty value is preserved and
+produces an empty obstacle field rather than restoring the default word.
 
 ## Failure and lifecycle handling
 

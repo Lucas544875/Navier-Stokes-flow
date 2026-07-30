@@ -59,6 +59,13 @@ describe("glyph layout", () => {
     expect(placements[1]?.center).toEqual(originalSecond);
   });
 
+  it("preserves an empty word as an empty glyph collection", () => {
+    expect(
+      createGlyphPlacements(context, "", 800, 400, { x: 0.5, y: 0.5 }),
+    ).toEqual([]);
+    expect(sanitizeWord("")).toBe("");
+  });
+
   it("uses the glyph centre for translation and its edge for rotation", () => {
     const placement = {
       id: 0,
