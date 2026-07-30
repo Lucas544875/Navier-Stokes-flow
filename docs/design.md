@@ -1,0 +1,159 @@
+# Architecture and design
+
+Last updated: 2026-07-30
+
+## Product boundary
+
+This project is a single static page and assumes a WebGPU-capable browser. The
+fluid is an artistic, stable two-dimensional approximation of incompressible
+Navier–Stokes flow rather than an engineering solver.
+
+The word is both:
+
+1. a binary solid mask at simulation resolution; and
+2. a high-DPI Canvas 2D overlay at display resolution.
+
+Both representations use the same normalized position and font-fitting
+formula. This deliberately decouples numerical resolution from typographic
+sharpness.
+
+## Runtime architecture
+
+```text
+DOM input ───────────────┐
+Pointer events ──────────┼─> AppController
+                         │      ├─> TextMask (CPU Canvas 2D)
+                         │      ├─> TextOverlay (high-DPI Canvas 2D)
+                         │      ├─> ForcingProgram
+                         │      └─> FluidSolver (WebGPU)
+                         │                 │
+                         └─────────────────┴─> composited full-screen output
+```
+
+The HTML layer owns only controls and status. A WebGPU canvas renders dye and
+the high-DPI transparent Canvas 2D layer renders the word.
+
+## Numerical model
+
+The solver uses a regular Eulerian grid and semi-Lagrangian advection. One
+simulation step contains:
+
+1. queued user and ambient impulses;
+2. velocity advection;
+3. curl calculation and vorticity confinement;
+4. obstacle boundary enforcement;
+5. divergence calculation;
+6. Jacobi pressure solve;
+7. pressure-gradient subtraction;
+8. obstacle boundary enforcement;
+9. dye advection.
+
+Velocity, dye, and pressure use ping-pong textures. All interpolation used by
+the simulation is explicit in WGSL so the implementation does not depend on
+optional float-filtering features.
+
+The timestep is capped. Simulation resolution is independent of display
+resolution and selected from the viewport:
+
+- small/mobile: approximately 256 cells across;
+- normal desktop: approximately 512 cells across;
+- large desktop: at most 640 cells across.
+
+The grid preserves the viewport aspect ratio.
+
+## Obstacle representation
+
+`TextMaskGenerator` renders the selected word to a CPU canvas at grid
+resolution. Alpha is thresholded to produce an `r8unorm`-compatible binary
+mask. Because the intended typeface is heavy, no distance transform or
+multi-cell dilation is used in the first implementation.
+
+The visible word is not upscaled from this mask. `TextOverlayRenderer` draws
+the word directly at device resolution, preserving a sharp outline on high-DPI
+displays.
+
+Obstacle changes are transactional:
+
+```text
+pause → build mask → upload mask → enforce wall → solve pressure/project
+      → await submitted GPU work → resume
+```
+
+During a word drag, the overlay follows the pointer while the old simulation
+state remains frozen. Hit testing samples the CPU copy of the current mask.
+
+## Boundary approximation
+
+Solid cells have zero velocity. At a solid neighbour, the pressure solve uses
+the current-cell pressure (Neumann boundary), and velocity projection avoids
+sampling pressure across the wall. The boundary pass removes velocity
+components normal to neighbouring solid cells.
+
+This is a grid-aligned embedded mask. It prioritizes stability and visual
+clarity over sub-cell geometric accuracy.
+
+## Ambient forcing extension point
+
+The solver does not generate autonomous motion. It accepts generic
+`FluidImpulse` values.
+
+`ForcingProgram` is an independent interface:
+
+```ts
+interface ForcingProgram {
+  reset(seed?: number): void;
+  update(frame: ForcingFrame): readonly FluidImpulse[];
+}
+```
+
+The initial `OrbitingForcingProgram` is only a default implementation. Colour,
+paths, source count, noise, audio reactivity, or scripted sequences can be
+changed without editing the solver, interaction controller, or WGSL passes.
+
+## Interaction state
+
+The controller has four explicit states:
+
+- `running`
+- `dragging-word`
+- `rebuilding-boundary`
+- `suspended`
+
+Pointer Events and pointer capture are used for mouse, touch, and pen input.
+Dragging outside the mask queues a Gaussian velocity and dye impulse.
+
+Text input is sanitized to printable Latin letters, numbers, spaces, hyphens,
+and underscores, limited to 18 characters. Updates are debounced before the
+same transactional obstacle rebuild is run.
+
+## Failure and lifecycle handling
+
+- Missing WebGPU produces a visible unsupported-environment message.
+- Device loss suspends the animation and reports the reason.
+- Page visibility pauses frame submission.
+- Resize rebuilds size-dependent GPU resources and the obstacle.
+- Reduced-motion preference lowers autonomous forcing rather than disabling
+  the interactive artwork.
+
+## Verification strategy
+
+Pure logic is unit tested:
+
+- aspect-preserving grid sizing;
+- normalized text layout;
+- mask hit testing;
+- ambient forcing determinism and output bounds.
+
+Type checking validates WebGPU bindings through `@webgpu/types`. A production
+build ensures WGSL raw imports and font assets are packaged correctly.
+Browser smoke and visual checks remain a tracked milestone because WebGPU
+cannot be meaningfully exercised in the default DOM-only unit environment.
+
+## Deliberate non-goals for the first implementation
+
+- WebGL fallback
+- engineering-grade viscosity or boundary accuracy
+- vector glyph parsing
+- signed-distance-field text rendering
+- Worker/OffscreenCanvas execution
+- final ambient chaos art direction

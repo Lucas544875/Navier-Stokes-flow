@@ -1,0 +1,379 @@
+import { OrbitingForcingProgram } from "../forcing/orbiting";
+import type { ForcingProgram } from "../forcing/types";
+import { FluidSolver } from "../fluid/solver";
+import {
+  chooseSimulationSize,
+  type FluidImpulse,
+  type ObstacleMask,
+} from "../fluid/types";
+import {
+  sanitizeWord,
+  type NormalizedPoint,
+  WORD_FONT_FAMILY,
+} from "../typography/layout";
+import { hitTestMask, TextMaskGenerator } from "../typography/mask";
+import { TextOverlayRenderer } from "../typography/overlay";
+
+type AppState =
+  | "running"
+  | "dragging-word"
+  | "rebuilding-boundary"
+  | "suspended";
+
+interface ActivePointer {
+  id: number;
+  kind: "word" | "fluid";
+  last: NormalizedPoint;
+  dragOffset: NormalizedPoint;
+}
+
+interface AppElements {
+  fluidCanvas: HTMLCanvasElement;
+  textCanvas: HTMLCanvasElement;
+  wordInput: HTMLInputElement;
+  status: HTMLDivElement;
+}
+
+export class AppController {
+  private readonly maskGenerator = new TextMaskGenerator();
+  private readonly overlay: TextOverlayRenderer;
+  private readonly forcing: ForcingProgram;
+  private state: AppState = "rebuilding-boundary";
+  private word = "FLOW";
+  private wordCenter: NormalizedPoint = { x: 0.5, y: 0.52 };
+  private mask: ObstacleMask | undefined;
+  private pointer: ActivePointer | undefined;
+  private queuedImpulses: FluidImpulse[] = [];
+  private animationFrame = 0;
+  private previousFrameTime = 0;
+  private elapsed = 0;
+  private resizeTimer = 0;
+  private inputTimer = 0;
+  private boundaryGeneration = 0;
+  private reducedMotion = false;
+  private fatalError = false;
+
+  private constructor(
+    private readonly elements: AppElements,
+    private readonly solver: FluidSolver,
+    forcing?: ForcingProgram,
+  ) {
+    this.overlay = new TextOverlayRenderer(elements.textCanvas);
+    this.forcing = forcing ?? new OrbitingForcingProgram();
+    this.reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+  }
+
+  static async create(elements: AppElements): Promise<AppController> {
+    await document.fonts.load(`400 100px ${WORD_FONT_FAMILY}`);
+    await document.fonts.ready;
+
+    let controller: AppController | undefined;
+    const solver = await FluidSolver.create(elements.fluidCanvas, (message) => {
+      controller?.suspendWithError(message);
+    });
+    controller = new AppController(elements, solver);
+    await controller.initialize();
+    return controller;
+  }
+
+  private async initialize(): Promise<void> {
+    this.bindEvents();
+    await this.resizeAndRebuild();
+    this.showStatus("Ready", false);
+    window.setTimeout(() => this.elements.status.classList.add("is-hidden"), 450);
+    this.previousFrameTime = performance.now();
+    this.animationFrame = requestAnimationFrame(this.frame);
+  }
+
+  private bindEvents(): void {
+    const canvas = this.elements.fluidCanvas;
+    canvas.addEventListener("pointerdown", this.onPointerDown);
+    canvas.addEventListener("pointermove", this.onPointerMove);
+    canvas.addEventListener("pointerup", this.onPointerUp);
+    canvas.addEventListener("pointercancel", this.onPointerCancel);
+    canvas.addEventListener("pointerleave", this.onPointerLeave);
+    this.elements.wordInput.addEventListener("input", this.onWordInput);
+    window.addEventListener("resize", this.onResize, { passive: true });
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
+    window
+      .matchMedia("(prefers-reduced-motion: reduce)")
+      .addEventListener("change", this.onMotionPreferenceChange);
+  }
+
+  private readonly frame = (time: number): void => {
+    const rawDelta = (time - this.previousFrameTime) / 1000;
+    const deltaTime =
+      this.previousFrameTime === 0 ? 1 / 60 : Math.min(rawDelta, 0.05);
+    this.previousFrameTime = time;
+
+    if (this.state === "running") {
+      this.elapsed += deltaTime;
+      const ambient = this.forcing.update({
+        elapsed: this.elapsed,
+        deltaTime,
+        simulationSize: this.solver.size,
+        reducedMotion: this.reducedMotion,
+      });
+      const impulses = [...ambient, ...this.queuedImpulses];
+      this.queuedImpulses = [];
+      this.solver.step(deltaTime, this.elapsed, impulses);
+    } else if (
+      this.state === "dragging-word" ||
+      this.state === "rebuilding-boundary"
+    ) {
+      this.solver.render();
+    }
+
+    this.animationFrame = requestAnimationFrame(this.frame);
+  };
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.state !== "running" || this.pointer) {
+      return;
+    }
+    const point = this.normalizedPointer(event);
+    const isWord = this.mask ? hitTestMask(this.mask, point.x, point.y) : false;
+    this.elements.fluidCanvas.setPointerCapture(event.pointerId);
+
+    if (isWord) {
+      this.state = "dragging-word";
+      this.pointer = {
+        id: event.pointerId,
+        kind: "word",
+        last: point,
+        dragOffset: {
+          x: this.wordCenter.x - point.x,
+          y: this.wordCenter.y - point.y,
+        },
+      };
+      this.elements.fluidCanvas.classList.add("is-dragging-word");
+      this.overlay.draw(this.word, this.wordCenter, true);
+      return;
+    }
+
+    this.pointer = {
+      id: event.pointerId,
+      kind: "fluid",
+      last: point,
+      dragOffset: { x: 0, y: 0 },
+    };
+    this.queuedImpulses.push(this.pointerImpulse(point, { x: 0, y: 0 }));
+  };
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    const point = this.normalizedPointer(event);
+    if (!this.pointer || this.pointer.id !== event.pointerId) {
+      const overWord = this.mask
+        ? hitTestMask(this.mask, point.x, point.y)
+        : false;
+      this.elements.fluidCanvas.classList.toggle("is-word", overWord);
+      return;
+    }
+
+    if (this.pointer.kind === "word") {
+      this.wordCenter = {
+        x: clamp(point.x + this.pointer.dragOffset.x, 0.08, 0.92),
+        y: clamp(point.y + this.pointer.dragOffset.y, 0.12, 0.88),
+      };
+      this.overlay.draw(this.word, this.wordCenter, true);
+    } else {
+      const delta = {
+        x: point.x - this.pointer.last.x,
+        y: point.y - this.pointer.last.y,
+      };
+      const distance = Math.hypot(delta.x, delta.y);
+      const segments = Math.min(6, Math.max(1, Math.ceil(distance * 45)));
+      for (let index = 1; index <= segments; index += 1) {
+        const amount = index / segments;
+        const sample = {
+          x: this.pointer.last.x + delta.x * amount,
+          y: this.pointer.last.y + delta.y * amount,
+        };
+        this.queuedImpulses.push(
+          this.pointerImpulse(sample, {
+            x: delta.x / segments,
+            y: delta.y / segments,
+          }),
+        );
+      }
+    }
+    this.pointer.last = point;
+  };
+
+  private readonly onPointerUp = (event: PointerEvent): void => {
+    if (!this.pointer || this.pointer.id !== event.pointerId) {
+      return;
+    }
+    const wasWord = this.pointer.kind === "word";
+    this.releasePointer(event.pointerId);
+    if (wasWord) {
+      void this.rebuildBoundary();
+    }
+  };
+
+  private readonly onPointerCancel = (event: PointerEvent): void => {
+    if (!this.pointer || this.pointer.id !== event.pointerId) {
+      return;
+    }
+    const wasWord = this.pointer.kind === "word";
+    this.releasePointer(event.pointerId);
+    if (wasWord) {
+      void this.rebuildBoundary();
+    }
+  };
+
+  private readonly onPointerLeave = (): void => {
+    if (!this.pointer) {
+      this.elements.fluidCanvas.classList.remove("is-word");
+    }
+  };
+
+  private readonly onWordInput = (): void => {
+    const sanitized = sanitizeWord(this.elements.wordInput.value);
+    if (sanitized !== this.elements.wordInput.value) {
+      this.elements.wordInput.value = sanitized;
+    }
+    window.clearTimeout(this.inputTimer);
+    this.inputTimer = window.setTimeout(() => {
+      const nextWord = sanitizeWord(this.elements.wordInput.value) || "FLOW";
+      this.word = nextWord;
+      this.elements.wordInput.value = nextWord;
+      this.overlay.draw(this.word, this.wordCenter);
+      void this.rebuildBoundary();
+    }, 220);
+  };
+
+  private readonly onResize = (): void => {
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => {
+      void this.resizeAndRebuild();
+    }, 120);
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) {
+      if (this.state !== "suspended") {
+        this.state = "suspended";
+      }
+      return;
+    }
+    if (this.state === "suspended" && !this.fatalError) {
+      this.previousFrameTime = performance.now();
+      this.state = "running";
+    }
+  };
+
+  private readonly onMotionPreferenceChange = (
+    event: MediaQueryListEvent,
+  ): void => {
+    this.reducedMotion = event.matches;
+  };
+
+  private async resizeAndRebuild(): Promise<void> {
+    const bounds = this.elements.fluidCanvas.getBoundingClientRect();
+    const cssWidth = Math.max(1, Math.round(bounds.width));
+    const cssHeight = Math.max(1, Math.round(bounds.height));
+    const displayScale = Math.min(window.devicePixelRatio || 1, 2);
+    this.elements.fluidCanvas.width = Math.round(cssWidth * displayScale);
+    this.elements.fluidCanvas.height = Math.round(cssHeight * displayScale);
+    this.overlay.resize(cssWidth, cssHeight);
+    this.overlay.draw(this.word, this.wordCenter);
+    this.solver.resize(chooseSimulationSize(cssWidth, cssHeight));
+    await this.rebuildBoundary();
+  }
+
+  private async rebuildBoundary(): Promise<void> {
+    if (this.state === "suspended") {
+      return;
+    }
+    const generation = ++this.boundaryGeneration;
+    this.state = "rebuilding-boundary";
+    this.showStatus("Updating boundary", false);
+    this.overlay.draw(this.word, this.wordCenter);
+
+    try {
+      const nextMask = this.maskGenerator.generate(
+        this.word,
+        this.solver.size.width,
+        this.solver.size.height,
+        this.wordCenter,
+      );
+      await this.solver.setObstacle(nextMask);
+      if (generation !== this.boundaryGeneration) {
+        return;
+      }
+      this.mask = nextMask;
+      this.state = "running";
+      this.elements.status.classList.add("is-hidden");
+    } catch (error) {
+      this.suspendWithError(toErrorMessage(error));
+    }
+  }
+
+  private pointerImpulse(
+    point: NormalizedPoint,
+    delta: NormalizedPoint,
+  ): FluidImpulse {
+    const hue = (this.elapsed * 0.035 + point.x * 0.27 + point.y * 0.13) % 1;
+    return {
+      point: [point.x, point.y],
+      velocity: [
+        delta.x * this.solver.size.width * 2.6,
+        delta.y * this.solver.size.height * 2.6,
+      ],
+      radius: Math.max(9, Math.min(this.solver.size.width, this.solver.size.height) * 0.045),
+      color: hueToRgb(hue),
+      dyeAmount: delta.x === 0 && delta.y === 0 ? 0.08 : 0.16,
+    };
+  }
+
+  private normalizedPointer(event: PointerEvent): NormalizedPoint {
+    const bounds = this.elements.fluidCanvas.getBoundingClientRect();
+    return {
+      x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
+      y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
+    };
+  }
+
+  private releasePointer(pointerId: number): void {
+    if (this.elements.fluidCanvas.hasPointerCapture(pointerId)) {
+      this.elements.fluidCanvas.releasePointerCapture(pointerId);
+    }
+    this.pointer = undefined;
+    this.elements.fluidCanvas.classList.remove(
+      "is-word",
+      "is-dragging-word",
+    );
+  }
+
+  private showStatus(message: string, error: boolean): void {
+    this.elements.status.textContent = message;
+    this.elements.status.classList.toggle("is-error", error);
+    this.elements.status.classList.remove("is-hidden");
+  }
+
+  private suspendWithError(message: string): void {
+    this.fatalError = true;
+    this.state = "suspended";
+    cancelAnimationFrame(this.animationFrame);
+    this.showStatus(message, true);
+  }
+}
+
+function hueToRgb(hue: number): readonly [number, number, number] {
+  const component = (offset: number): number => {
+    const value = Math.abs(((hue + offset) * 6) % 6 - 3) - 1;
+    return 0.16 + clamp(value, 0, 1) * 0.84;
+  };
+  return [component(0), component(2 / 3), component(1 / 3)];
+}
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

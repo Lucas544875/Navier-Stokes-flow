@@ -1,0 +1,23 @@
+{
+  "name": "navier-stokes-flow-type",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run",
+    "verify": "npm run test && npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "@fontsource/archivo-black": "^5.2.7"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.71",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10",
+    "wgsl_reflect": "^1.5.0"
+  }
+}

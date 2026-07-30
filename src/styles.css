@@ -1,0 +1,195 @@
+@import "@fontsource/archivo-black";
+
+:root {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  color: #f4f1e9;
+  background: #08090c;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  min-width: 320px;
+  min-height: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.artwork {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 45%, #17141f 0, #08090c 62%),
+    #08090c;
+}
+
+#fluid-canvas,
+#text-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#fluid-canvas {
+  z-index: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#fluid-canvas.is-word {
+  cursor: grab;
+}
+
+#fluid-canvas.is-dragging-word {
+  cursor: grabbing;
+}
+
+#text-canvas {
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.masthead {
+  position: absolute;
+  z-index: 3;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  display: grid;
+  gap: 0.55rem;
+  width: min(19rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.eyebrow {
+  color: rgb(244 241 233 / 58%);
+  font-size: 0.64rem;
+  font-weight: 650;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.word-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.46rem 0.5rem 0.46rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 0.25rem;
+  color: rgb(244 241 233 / 55%);
+  background: rgb(10 11 15 / 68%);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+
+.word-control > span {
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.word-control input {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.14rem;
+  outline: 0;
+  color: #f4f1e9;
+  background: rgb(255 255 255 / 7%);
+  font-family: "Archivo Black", sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.word-control input:focus-visible {
+  box-shadow: 0 0 0 1px rgb(190 231 255 / 80%);
+}
+
+.hint {
+  position: absolute;
+  z-index: 3;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(22rem, calc(100vw - 2rem));
+  margin: 0;
+  color: rgb(244 241 233 / 46%);
+  font-size: clamp(0.67rem, 1vw, 0.78rem);
+  line-height: 1.5;
+  text-align: right;
+  pointer-events: none;
+}
+
+.status {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  color: rgb(244 241 233 / 75%);
+  background: rgb(10 11 15 / 72%);
+  backdrop-filter: blur(12px);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 1;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.status.is-hidden {
+  opacity: 0;
+}
+
+.status.is-error {
+  bottom: 50%;
+  max-width: min(30rem, calc(100vw - 2rem));
+  color: #fff1e8;
+  border-color: rgb(255 139 94 / 38%);
+  background: rgb(45 12 8 / 82%);
+  line-height: 1.6;
+  text-align: center;
+  text-transform: none;
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .hint {
+    right: auto;
+    left: max(1rem, env(safe-area-inset-left));
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status {
+    transition: none;
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Interactive WebGPU fluid typography."
+    />
+    <title>Flow Type</title>
+  </head>
+  <body>
+    <main class="artwork">
+      <canvas id="fluid-canvas" aria-hidden="true"></canvas>
+      <canvas id="text-canvas" aria-hidden="true"></canvas>
+
+      <header class="masthead">
+        <span class="eyebrow">WebGPU / Fluid type</span>
+        <label class="word-control">
+          <span>Word</span>
+          <input
+            id="word-input"
+            type="text"
+            value="FLOW"
+            maxlength="18"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="interaction-hint"
+          />
+        </label>
+      </header>
+
+      <p id="interaction-hint" class="hint">
+        Drag the word to move it. Drag the field to disturb the flow.
+      </p>
+
+      <div id="status" class="status" role="status" aria-live="polite">
+        Initializing WebGPU…
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
