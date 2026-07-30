@@ -120,7 +120,9 @@ The controller has four explicit states:
 - `suspended`
 
 Pointer Events and pointer capture are used for mouse, touch, and pen input.
-Dragging outside the mask queues a Gaussian velocity and dye impulse.
+Pointer movement outside the mask queues Gaussian velocity and dye impulses;
+no button press is required. Pointer capture and dragging are reserved for
+moving the word.
 
 Text input is sanitized to printable Latin letters, numbers, spaces, hyphens,
 and underscores, limited to 18 characters. Updates are debounced before the

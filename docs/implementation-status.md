@@ -15,9 +15,9 @@ Status values: `done`, `in progress`, `planned`.
 | Sharp text presentation | done | Separate high-DPI Canvas 2D overlay using the shared layout |
 | Text editing | done | Sanitized, debounced input uses transactional rebuild |
 | Word dragging | done | Simulation pauses and awaits submitted boundary work |
-| Fluid dragging | done | Interpolated pointer impulses inject velocity and dye |
+| Pointer fluid input | done | Button-independent pointer motion injects velocity and dye |
 | Ambient forcing extension | done | Solver-independent `ForcingProgram` and replaceable default |
-| Automated unit/type/build checks | done | 17 tests plus typecheck and production build via `npm run verify` |
+| Automated unit/type/build checks | done | 18 tests plus typecheck and production build via `npm run verify` |
 | WebGPU browser smoke test | planned | Manual or Playwright-compatible GPU environment |
 | Performance tuning | planned | Stable frame pacing on representative desktop/mobile GPUs |
 | Final chaos art direction | planned | Replace/tune default forcing without solver changes |

@@ -20,11 +20,14 @@ type AppState =
   | "rebuilding-boundary"
   | "suspended";
 
-interface ActivePointer {
+interface WordDragPointer {
   id: number;
-  kind: "word" | "fluid";
-  last: NormalizedPoint;
   dragOffset: NormalizedPoint;
+}
+
+interface FieldPointerSample {
+  id: number;
+  point: NormalizedPoint;
 }
 
 interface AppElements {
@@ -42,7 +45,8 @@ export class AppController {
   private word = "FLOW";
   private wordCenter: NormalizedPoint = { x: 0.5, y: 0.52 };
   private mask: ObstacleMask | undefined;
-  private pointer: ActivePointer | undefined;
+  private wordDragPointer: WordDragPointer | undefined;
+  private fieldPointerSample: FieldPointerSample | undefined;
   private queuedImpulses: FluidImpulse[] = [];
   private animationFrame = 0;
   private previousFrameTime = 0;
@@ -130,102 +134,117 @@ export class AppController {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (this.state !== "running" || this.pointer) {
+    if (
+      this.state !== "running" ||
+      this.wordDragPointer ||
+      event.button !== 0
+    ) {
       return;
     }
     const point = this.normalizedPointer(event);
     const isWord = this.mask ? hitTestMask(this.mask, point.x, point.y) : false;
-    this.elements.fluidCanvas.setPointerCapture(event.pointerId);
-
-    if (isWord) {
-      this.state = "dragging-word";
-      this.pointer = {
-        id: event.pointerId,
-        kind: "word",
-        last: point,
-        dragOffset: {
-          x: this.wordCenter.x - point.x,
-          y: this.wordCenter.y - point.y,
-        },
-      };
-      this.elements.fluidCanvas.classList.add("is-dragging-word");
-      this.overlay.draw(this.word, this.wordCenter, true);
+    if (!isWord) {
+      this.fieldPointerSample = { id: event.pointerId, point };
       return;
     }
 
-    this.pointer = {
+    this.elements.fluidCanvas.setPointerCapture(event.pointerId);
+    this.fieldPointerSample = undefined;
+    this.state = "dragging-word";
+    this.wordDragPointer = {
       id: event.pointerId,
-      kind: "fluid",
-      last: point,
-      dragOffset: { x: 0, y: 0 },
+      dragOffset: {
+        x: this.wordCenter.x - point.x,
+        y: this.wordCenter.y - point.y,
+      },
     };
-    this.queuedImpulses.push(this.pointerImpulse(point, { x: 0, y: 0 }));
+    this.elements.fluidCanvas.classList.add("is-dragging-word");
+    this.overlay.draw(this.word, this.wordCenter, true);
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     const point = this.normalizedPointer(event);
-    if (!this.pointer || this.pointer.id !== event.pointerId) {
-      const overWord = this.mask
-        ? hitTestMask(this.mask, point.x, point.y)
-        : false;
-      this.elements.fluidCanvas.classList.toggle("is-word", overWord);
+    if (
+      this.wordDragPointer &&
+      this.wordDragPointer.id === event.pointerId
+    ) {
+      this.wordCenter = {
+        x: clamp(point.x + this.wordDragPointer.dragOffset.x, 0.08, 0.92),
+        y: clamp(point.y + this.wordDragPointer.dragOffset.y, 0.12, 0.88),
+      };
+      this.overlay.draw(this.word, this.wordCenter, true);
       return;
     }
 
-    if (this.pointer.kind === "word") {
-      this.wordCenter = {
-        x: clamp(point.x + this.pointer.dragOffset.x, 0.08, 0.92),
-        y: clamp(point.y + this.pointer.dragOffset.y, 0.12, 0.88),
-      };
-      this.overlay.draw(this.word, this.wordCenter, true);
-    } else {
-      const delta = {
-        x: point.x - this.pointer.last.x,
-        y: point.y - this.pointer.last.y,
-      };
-      const distance = Math.hypot(delta.x, delta.y);
-      const segments = Math.min(6, Math.max(1, Math.ceil(distance * 45)));
-      for (let index = 1; index <= segments; index += 1) {
-        const amount = index / segments;
-        const sample = {
-          x: this.pointer.last.x + delta.x * amount,
-          y: this.pointer.last.y + delta.y * amount,
-        };
-        this.queuedImpulses.push(
-          this.pointerImpulse(sample, {
-            x: delta.x / segments,
-            y: delta.y / segments,
-          }),
-        );
-      }
+    if (this.state !== "running") {
+      this.fieldPointerSample = undefined;
+      return;
     }
-    this.pointer.last = point;
+
+    const overWord = this.mask
+      ? hitTestMask(this.mask, point.x, point.y)
+      : false;
+    this.elements.fluidCanvas.classList.toggle("is-word", overWord);
+    if (overWord) {
+      this.fieldPointerSample = undefined;
+      return;
+    }
+
+    const previous = this.fieldPointerSample;
+    this.fieldPointerSample = { id: event.pointerId, point };
+    if (!previous || previous.id !== event.pointerId) {
+      return;
+    }
+
+    const delta = {
+      x: point.x - previous.point.x,
+      y: point.y - previous.point.y,
+    };
+    const distance = Math.hypot(delta.x, delta.y);
+    const segments = Math.min(6, Math.max(1, Math.ceil(distance * 45)));
+    for (let index = 1; index <= segments; index += 1) {
+      const amount = index / segments;
+      const sample = {
+        x: previous.point.x + delta.x * amount,
+        y: previous.point.y + delta.y * amount,
+      };
+      this.queuedImpulses.push(
+        this.pointerImpulse(sample, {
+          x: delta.x / segments,
+          y: delta.y / segments,
+        }),
+      );
+    }
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (!this.pointer || this.pointer.id !== event.pointerId) {
+    if (
+      !this.wordDragPointer ||
+      this.wordDragPointer.id !== event.pointerId
+    ) {
       return;
     }
-    const wasWord = this.pointer.kind === "word";
     this.releasePointer(event.pointerId);
-    if (wasWord) {
-      void this.rebuildBoundary();
-    }
+    void this.rebuildBoundary();
   };
 
   private readonly onPointerCancel = (event: PointerEvent): void => {
-    if (!this.pointer || this.pointer.id !== event.pointerId) {
+    if (
+      !this.wordDragPointer ||
+      this.wordDragPointer.id !== event.pointerId
+    ) {
+      if (this.fieldPointerSample?.id === event.pointerId) {
+        this.fieldPointerSample = undefined;
+      }
       return;
     }
-    const wasWord = this.pointer.kind === "word";
     this.releasePointer(event.pointerId);
-    if (wasWord) {
-      void this.rebuildBoundary();
-    }
+    void this.rebuildBoundary();
   };
 
   private readonly onPointerLeave = (): void => {
-    if (!this.pointer) {
+    if (!this.wordDragPointer) {
+      this.fieldPointerSample = undefined;
       this.elements.fluidCanvas.classList.remove("is-word");
     }
   };
@@ -323,9 +342,12 @@ export class AppController {
         delta.x * this.solver.size.width * 2.6,
         delta.y * this.solver.size.height * 2.6,
       ],
-      radius: Math.max(9, Math.min(this.solver.size.width, this.solver.size.height) * 0.045),
+      radius: Math.max(
+        9,
+        Math.min(this.solver.size.width, this.solver.size.height) * 0.045,
+      ),
       color: hueToRgb(hue),
-      dyeAmount: delta.x === 0 && delta.y === 0 ? 0.08 : 0.16,
+      dyeAmount: 0.16,
     };
   }
 
@@ -341,7 +363,8 @@ export class AppController {
     if (this.elements.fluidCanvas.hasPointerCapture(pointerId)) {
       this.elements.fluidCanvas.releasePointerCapture(pointerId);
     }
-    this.pointer = undefined;
+    this.wordDragPointer = undefined;
+    this.fieldPointerSample = undefined;
     this.elements.fluidCanvas.classList.remove(
       "is-word",
       "is-dragging-word",
