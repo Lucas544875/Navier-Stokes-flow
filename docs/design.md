@@ -8,9 +8,10 @@ This project is a single static page and assumes a WebGPU-capable browser. The
 fluid is an artistic, stable two-dimensional approximation of incompressible
 Navier–Stokes flow rather than an engineering solver.
 
-The word is both:
+Each glyph in the word has its own normalized center. The combined word is
+represented as:
 
-1. a binary solid mask at simulation resolution; and
+1. a binary solid mask plus a per-cell glyph id at simulation resolution; and
 2. a high-DPI Canvas 2D overlay at display resolution.
 
 Both representations use the same normalized position and font-fitting
@@ -63,10 +64,11 @@ The grid preserves the viewport aspect ratio.
 
 ## Obstacle representation
 
-`TextMaskGenerator` renders the selected word to a CPU canvas at grid
-resolution. Alpha is thresholded to produce an `r8unorm`-compatible binary
-mask. Because the intended typeface is heavy, no distance transform or
-multi-cell dilation is used in the first implementation.
+`TextMaskGenerator` renders every glyph at its independent center to a CPU
+canvas at grid resolution. Alpha is thresholded to produce an
+`r8unorm`-compatible combined binary mask. A parallel CPU array records the
+topmost glyph id for hit testing. Because the intended typeface is heavy, no
+distance transform or multi-cell dilation is used in the first implementation.
 
 The visible word is not upscaled from this mask. `TextOverlayRenderer` draws
 the word directly at device resolution, preserving a sharp outline on high-DPI
@@ -79,8 +81,9 @@ pause → build mask → upload mask → enforce wall → solve pressure/project
       → await submitted GPU work → resume
 ```
 
-During a word drag, the overlay follows the pointer while the old simulation
-state remains frozen. Hit testing samples the CPU copy of the current mask.
+During a glyph drag, only the selected glyph follows the pointer while the old
+simulation state remains frozen. Hit testing samples the per-cell glyph id in
+the CPU copy of the current mask.
 
 ## Boundary approximation
 
@@ -115,14 +118,14 @@ changed without editing the solver, interaction controller, or WGSL passes.
 The controller has four explicit states:
 
 - `running`
-- `dragging-word`
+- `dragging-word` (one selected glyph)
 - `rebuilding-boundary`
 - `suspended`
 
 Pointer Events and pointer capture are used for mouse, touch, and pen input.
 Pointer movement outside the mask queues Gaussian velocity and dye impulses;
 no button press is required. Pointer capture and dragging are reserved for
-moving the word.
+moving an individual glyph.
 
 Text input is sanitized to printable Latin letters, numbers, spaces, hyphens,
 and underscores, limited to 18 characters. Updates are debounced before the

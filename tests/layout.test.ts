@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fitTextLayout, sanitizeWord } from "../src/typography/layout";
+import {
+  createGlyphPlacements,
+  layoutGlyphs,
+  sanitizeWord,
+} from "../src/typography/layout";
 
 const context = {
   font: "",
@@ -15,15 +19,43 @@ const context = {
   },
 };
 
-describe("fitTextLayout", () => {
-  it("fits a long word and preserves its normalized center", () => {
-    const layout = fitTextLayout(context, "TURBULENCE", 1200, 600, {
+describe("glyph layout", () => {
+  it("fits a long word and gives every glyph an independent center", () => {
+    const placements = createGlyphPlacements(
+      context,
+      "TURBULENCE",
+      1200,
+      600,
+      {
+        x: 0.4,
+        y: 0.65,
+      },
+    );
+    const layouts = layoutGlyphs(
+      context,
+      "TURBULENCE",
+      placements,
+      1200,
+      600,
+    );
+
+    expect(placements).toHaveLength(10);
+    expect(placements[0]?.center.x).toBeLessThan(0.4);
+    expect(placements.at(-1)?.center.x).toBeGreaterThan(0.4);
+    expect(placements.every((glyph) => glyph.center.y === 0.65)).toBe(true);
+    expect((layouts[0]?.fontSize ?? 0) * 10 * 0.72).toBeLessThanOrEqual(
+      1200 * 0.82 + 1,
+    );
+  });
+
+  it("keeps moved glyph coordinates independent", () => {
+    const placements = createGlyphPlacements(context, "FLOW", 800, 400, {
       x: 0.4,
-      y: 0.65,
+      y: 0.5,
     });
-    expect(layout.centerX).toBe(480);
-    expect(layout.centerY).toBe(390);
-    expect(layout.fontSize * 10 * 0.72).toBeLessThanOrEqual(1200 * 0.82 + 1);
+    const originalSecond = { ...placements[1]!.center };
+    placements[0]!.center = { x: 0.1, y: 0.2 };
+    expect(placements[1]?.center).toEqual(originalSecond);
   });
 });
 

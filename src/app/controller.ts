@@ -4,14 +4,19 @@ import { FluidSolver } from "../fluid/solver";
 import {
   chooseSimulationSize,
   type FluidImpulse,
-  type ObstacleMask,
 } from "../fluid/types";
 import {
   sanitizeWord,
+  type GlyphPlacement,
   type NormalizedPoint,
   WORD_FONT_FAMILY,
 } from "../typography/layout";
-import { hitTestMask, TextMaskGenerator } from "../typography/mask";
+import {
+  hitTestGlyphMask,
+  moveGlyph,
+  TextMaskGenerator,
+  type GlyphObstacleMask,
+} from "../typography/mask";
 import { TextOverlayRenderer } from "../typography/overlay";
 
 type AppState =
@@ -22,6 +27,7 @@ type AppState =
 
 interface WordDragPointer {
   id: number;
+  glyphId: number;
   dragOffset: NormalizedPoint;
 }
 
@@ -43,8 +49,8 @@ export class AppController {
   private readonly forcing: ForcingProgram;
   private state: AppState = "rebuilding-boundary";
   private word = "FLOW";
-  private wordCenter: NormalizedPoint = { x: 0.5, y: 0.52 };
-  private mask: ObstacleMask | undefined;
+  private glyphs: GlyphPlacement[] = [];
+  private mask: GlyphObstacleMask | undefined;
   private wordDragPointer: WordDragPointer | undefined;
   private fieldPointerSample: FieldPointerSample | undefined;
   private queuedImpulses: FluidImpulse[] = [];
@@ -142,24 +148,31 @@ export class AppController {
       return;
     }
     const point = this.normalizedPointer(event);
-    const isWord = this.mask ? hitTestMask(this.mask, point.x, point.y) : false;
-    if (!isWord) {
+    const glyphId = this.mask
+      ? hitTestGlyphMask(this.mask, point.x, point.y)
+      : null;
+    if (glyphId === null) {
       this.fieldPointerSample = { id: event.pointerId, point };
       return;
     }
 
+    const glyph = this.glyphs.find((placement) => placement.id === glyphId);
+    if (!glyph) {
+      return;
+    }
     this.elements.fluidCanvas.setPointerCapture(event.pointerId);
     this.fieldPointerSample = undefined;
     this.state = "dragging-word";
     this.wordDragPointer = {
       id: event.pointerId,
+      glyphId,
       dragOffset: {
-        x: this.wordCenter.x - point.x,
-        y: this.wordCenter.y - point.y,
+        x: glyph.center.x - point.x,
+        y: glyph.center.y - point.y,
       },
     };
     this.elements.fluidCanvas.classList.add("is-dragging-word");
-    this.overlay.draw(this.word, this.wordCenter, true);
+    this.overlay.draw(this.word, this.glyphs, glyphId);
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -168,11 +181,15 @@ export class AppController {
       this.wordDragPointer &&
       this.wordDragPointer.id === event.pointerId
     ) {
-      this.wordCenter = {
-        x: clamp(point.x + this.wordDragPointer.dragOffset.x, 0.08, 0.92),
-        y: clamp(point.y + this.wordDragPointer.dragOffset.y, 0.12, 0.88),
-      };
-      this.overlay.draw(this.word, this.wordCenter, true);
+      moveGlyph(this.glyphs, this.wordDragPointer.glyphId, {
+        x: clamp(point.x + this.wordDragPointer.dragOffset.x, 0.03, 0.97),
+        y: clamp(point.y + this.wordDragPointer.dragOffset.y, 0.06, 0.94),
+      });
+      this.overlay.draw(
+        this.word,
+        this.glyphs,
+        this.wordDragPointer.glyphId,
+      );
       return;
     }
 
@@ -181,11 +198,14 @@ export class AppController {
       return;
     }
 
-    const overWord = this.mask
-      ? hitTestMask(this.mask, point.x, point.y)
-      : false;
-    this.elements.fluidCanvas.classList.toggle("is-word", overWord);
-    if (overWord) {
+    const hoveredGlyphId = this.mask
+      ? hitTestGlyphMask(this.mask, point.x, point.y)
+      : null;
+    this.elements.fluidCanvas.classList.toggle(
+      "is-word",
+      hoveredGlyphId !== null,
+    );
+    if (hoveredGlyphId !== null) {
       this.fieldPointerSample = undefined;
       return;
     }
@@ -259,7 +279,11 @@ export class AppController {
       const nextWord = sanitizeWord(this.elements.wordInput.value) || "FLOW";
       this.word = nextWord;
       this.elements.wordInput.value = nextWord;
-      this.overlay.draw(this.word, this.wordCenter);
+      this.glyphs = this.overlay.createPlacements(this.word, {
+        x: 0.5,
+        y: 0.52,
+      });
+      this.overlay.draw(this.word, this.glyphs);
       void this.rebuildBoundary();
     }, 220);
   };
@@ -298,7 +322,13 @@ export class AppController {
     this.elements.fluidCanvas.width = Math.round(cssWidth * displayScale);
     this.elements.fluidCanvas.height = Math.round(cssHeight * displayScale);
     this.overlay.resize(cssWidth, cssHeight);
-    this.overlay.draw(this.word, this.wordCenter);
+    if (this.glyphs.length === 0) {
+      this.glyphs = this.overlay.createPlacements(this.word, {
+        x: 0.5,
+        y: 0.52,
+      });
+    }
+    this.overlay.draw(this.word, this.glyphs);
     this.solver.resize(chooseSimulationSize(cssWidth, cssHeight));
     await this.rebuildBoundary();
   }
@@ -310,14 +340,14 @@ export class AppController {
     const generation = ++this.boundaryGeneration;
     this.state = "rebuilding-boundary";
     this.showStatus("Updating boundary", false);
-    this.overlay.draw(this.word, this.wordCenter);
+    this.overlay.draw(this.word, this.glyphs);
 
     try {
       const nextMask = this.maskGenerator.generate(
         this.word,
+        this.glyphs,
         this.solver.size.width,
         this.solver.size.height,
-        this.wordCenter,
       );
       await this.solver.setObstacle(nextMask);
       if (generation !== this.boundaryGeneration) {

@@ -8,13 +8,17 @@ export interface NormalizedPoint {
   y: number;
 }
 
-export interface TextLayout {
-  word: string;
-  width: number;
-  height: number;
+export interface GlyphPlacement {
+  id: number;
+  character: string;
+  center: NormalizedPoint;
+}
+
+export interface GlyphRenderLayout {
+  placement: GlyphPlacement;
+  fontSize: number;
   centerX: number;
   centerY: number;
-  fontSize: number;
   baseline: number;
 }
 
@@ -24,58 +28,105 @@ interface TextMeasurement {
   actualBoundingBoxDescent: number;
 }
 
-interface MeasuringContext {
+export interface MeasuringContext {
   font: string;
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
   measureText(text: string): TextMeasurement;
 }
 
-export function fitTextLayout(
+export function createGlyphPlacements(
   context: MeasuringContext,
   word: string,
   width: number,
   height: number,
   center: NormalizedPoint,
-): TextLayout {
+): GlyphPlacement[] {
   const safeWord = word || "FLOW";
-  const referenceSize = 100;
-  context.font = fontDeclaration(referenceSize);
-  const reference = context.measureText(safeWord);
-  const measuredHeight = Math.max(
-    1,
-    reference.actualBoundingBoxAscent + reference.actualBoundingBoxDescent,
+  const fontSize = fitGlyphFontSize(context, safeWord, width, height);
+  context.font = fontDeclaration(fontSize);
+  const advances = [...safeWord].map(
+    (character) => context.measureText(character).width,
   );
-  const fontSize = Math.max(
-    1,
-    Math.min(
-      (width * WORD_MAX_WIDTH * referenceSize) /
-        Math.max(1, reference.width),
-      (height * WORD_MAX_HEIGHT * referenceSize) / measuredHeight,
-    ),
-  );
+  const totalWidth = advances.reduce((sum, advance) => sum + advance, 0);
+  let cursor = clamp(center.x, 0, 1) * width - totalWidth / 2;
 
+  return [...safeWord].map((character, id) => {
+    const advance = advances[id] ?? 0;
+    const placement: GlyphPlacement = {
+      id,
+      character,
+      center: {
+        x: (cursor + advance / 2) / width,
+        y: clamp(center.y, 0, 1),
+      },
+    };
+    cursor += advance;
+    return placement;
+  });
+}
+
+export function layoutGlyphs(
+  context: MeasuringContext,
+  word: string,
+  placements: readonly GlyphPlacement[],
+  width: number,
+  height: number,
+): GlyphRenderLayout[] {
+  const fontSize = fitGlyphFontSize(context, word || "FLOW", width, height);
   context.font = fontDeclaration(fontSize);
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
-  const finalMetrics = context.measureText(safeWord);
-  const centerX = clamp(center.x, 0, 1) * width;
-  const centerY = clamp(center.y, 0, 1) * height;
-  const baseline =
-    centerY +
-    (finalMetrics.actualBoundingBoxAscent -
-      finalMetrics.actualBoundingBoxDescent) /
-      2;
 
-  return {
-    word: safeWord,
-    width,
-    height,
-    centerX,
-    centerY,
-    fontSize,
-    baseline,
-  };
+  return placements.map((placement) => {
+    const metrics = context.measureText(placement.character);
+    const centerX = placement.center.x * width;
+    const centerY = placement.center.y * height;
+    return {
+      placement,
+      fontSize,
+      centerX,
+      centerY,
+      baseline:
+        centerY +
+        (metrics.actualBoundingBoxAscent -
+          metrics.actualBoundingBoxDescent) /
+          2,
+    };
+  });
+}
+
+export function fitGlyphFontSize(
+  context: MeasuringContext,
+  word: string,
+  width: number,
+  height: number,
+): number {
+  const safeWord = word || "FLOW";
+  const referenceSize = 100;
+  context.font = fontDeclaration(referenceSize);
+  const measurements = [...safeWord].map((character) =>
+    context.measureText(character),
+  );
+  const referenceWidth = measurements.reduce(
+    (sum, measurement) => sum + measurement.width,
+    0,
+  );
+  const wordMetrics = context.measureText(safeWord);
+  const referenceHeight = Math.max(
+    1,
+    wordMetrics.actualBoundingBoxAscent +
+      wordMetrics.actualBoundingBoxDescent,
+  );
+
+  return Math.max(
+    1,
+    Math.min(
+      (width * WORD_MAX_WIDTH * referenceSize) /
+        Math.max(1, referenceWidth),
+      (height * WORD_MAX_HEIGHT * referenceSize) / referenceHeight,
+    ),
+  );
 }
 
 export function fontDeclaration(fontSize: number): string {

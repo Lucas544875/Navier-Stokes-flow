@@ -33,6 +33,6 @@ npm run verify
 ## Controls
 
 - Edit the text field to change the obstacle word.
-- Drag a letter to reposition the word. Simulation time pauses until the new
-  obstacle has been uploaded and projected.
+- Drag any letter to reposition it independently. Simulation time pauses until
+  the new obstacle has been uploaded and projected.
 - Move the pointer outside the letters to push the fluid and inject colour.
