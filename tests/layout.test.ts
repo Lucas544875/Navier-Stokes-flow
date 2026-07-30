@@ -11,7 +11,9 @@ const context = {
   textAlign: "left" as CanvasTextAlign,
   textBaseline: "alphabetic" as CanvasTextBaseline,
   measureText(text: string) {
-    const size = Number.parseFloat(this.font.match(/[\d.]+/)?.[0] ?? "100");
+    const size = Number.parseFloat(
+      this.font.match(/([\d.]+)px/)?.[1] ?? "100",
+    );
     return {
       width: text.length * size * 0.72,
       actualBoundingBoxAscent: size * 0.74,
@@ -57,6 +59,54 @@ describe("glyph layout", () => {
     const originalSecond = { ...placements[1]!.center };
     placements[0]!.center = { x: 0.1, y: 0.2 };
     expect(placements[1]?.center).toEqual(originalSecond);
+  });
+
+  it("uses the font's pair kerning for compact initial placement", () => {
+    const kerningContext = {
+      ...context,
+      measureText(text: string) {
+        const size = Number.parseFloat(
+          this.font.match(/([\d.]+)px/)?.[1] ?? "100",
+        );
+        const pairAdjustment =
+          [...text].slice(1).reduce((sum, character, index) => {
+            const pair = `${text[index] ?? ""}${character}`;
+            return sum + (pair === "AV" || pair === "VA" ? -0.08 * size : 0);
+          }, 0);
+        return {
+          width: text.length * size * 0.72 + pairAdjustment,
+          actualBoundingBoxAscent: size * 0.74,
+          actualBoundingBoxDescent: size * 0.18,
+        };
+      },
+    };
+    const placements = createGlyphPlacements(
+      kerningContext,
+      "AVA",
+      1000,
+      1000,
+      { x: 0.5, y: 0.5 },
+    );
+    const layouts = layoutGlyphs(
+      kerningContext,
+      "AVA",
+      placements,
+      1000,
+      1000,
+    );
+    const glyphAdvance = (layouts[0]?.fontSize ?? 0) * 0.72;
+    const firstGap =
+      ((placements[1]?.center.x ?? 0) -
+        (placements[0]?.center.x ?? 0)) *
+      1000;
+    const secondGap =
+      ((placements[2]?.center.x ?? 0) -
+        (placements[1]?.center.x ?? 0)) *
+      1000;
+
+    expect(firstGap).toBeLessThan(glyphAdvance);
+    expect(secondGap).toBeLessThan(glyphAdvance);
+    expect(placements[1]?.center.x).toBeCloseTo(0.5);
   });
 
   it("preserves an empty word as an empty glyph collection", () => {

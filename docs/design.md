@@ -18,6 +18,11 @@ Both representations use the same normalized position and font-fitting
 formula. This deliberately decouples numerical resolution from typographic
 sharpness.
 
+Initial glyph centers use the font's native pair-kerning measurements rather
+than the sum of isolated character advances. The fitted word width uses the
+same measurements, producing the tightest typeface-designed spacing without
+adding arbitrary negative tracking or coupling the glyphs after placement.
+
 ## Runtime architecture
 
 ```text

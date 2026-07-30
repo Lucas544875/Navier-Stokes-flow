@@ -136,6 +136,7 @@ input {
   color: #f4f1e9;
   background: rgb(255 255 255 / 7%);
   font-family: "DINish", sans-serif;
+  font-kerning: normal;
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;

@@ -35,9 +35,16 @@ interface TextMeasurement {
 
 export interface MeasuringContext {
   font: string;
+  fontKerning?: CanvasFontKerning;
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
   measureText(text: string): TextMeasurement;
+}
+
+interface GlyphRunMeasurement {
+  advances: number[];
+  kerningBefore: number[];
+  width: number;
 }
 
 export function createGlyphPlacements(
@@ -51,15 +58,13 @@ export function createGlyphPlacements(
     return [];
   }
   const fontSize = fitGlyphFontSize(context, word, width, height);
-  context.font = fontDeclaration(fontSize);
-  const advances = [...word].map(
-    (character) => context.measureText(character).width,
-  );
-  const totalWidth = advances.reduce((sum, advance) => sum + advance, 0);
-  let cursor = clamp(center.x, 0, 1) * width - totalWidth / 2;
+  configureTextMeasurement(context, fontSize);
+  const run = measureGlyphRun(context, word);
+  let cursor = clamp(center.x, 0, 1) * width - run.width / 2;
 
   return [...word].map((character, id) => {
-    const advance = advances[id] ?? 0;
+    cursor += run.kerningBefore[id] ?? 0;
+    const advance = run.advances[id] ?? 0;
     const placement: GlyphPlacement = {
       id,
       character,
@@ -85,7 +90,7 @@ export function layoutGlyphs(
     return [];
   }
   const fontSize = fitGlyphFontSize(context, word, width, height);
-  context.font = fontDeclaration(fontSize);
+  configureTextMeasurement(context, fontSize);
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
 
@@ -143,14 +148,8 @@ export function fitGlyphFontSize(
     return 1;
   }
   const referenceSize = 100;
-  context.font = fontDeclaration(referenceSize);
-  const measurements = [...word].map((character) =>
-    context.measureText(character),
-  );
-  const referenceWidth = measurements.reduce(
-    (sum, measurement) => sum + measurement.width,
-    0,
-  );
+  configureTextMeasurement(context, referenceSize);
+  const referenceWidth = measureGlyphRun(context, word).width;
   const wordMetrics = context.measureText(word);
   const referenceHeight = Math.max(
     1,
@@ -170,6 +169,45 @@ export function fitGlyphFontSize(
 
 export function fontDeclaration(fontSize: number): string {
   return `${WORD_FONT_WEIGHT} ${fontSize}px ${WORD_FONT_FAMILY}, sans-serif`;
+}
+
+function configureTextMeasurement(
+  context: MeasuringContext,
+  fontSize: number,
+): void {
+  context.font = fontDeclaration(fontSize);
+  if (context.fontKerning !== undefined) {
+    context.fontKerning = "normal";
+  }
+}
+
+function measureGlyphRun(
+  context: MeasuringContext,
+  word: string,
+): GlyphRunMeasurement {
+  const characters = [...word];
+  const advances = characters.map(
+    (character) => context.measureText(character).width,
+  );
+  const kerningBefore = characters.map((character, index) => {
+    if (index === 0) {
+      return 0;
+    }
+    const previousCharacter = characters[index - 1] ?? "";
+    const previousAdvance = advances[index - 1] ?? 0;
+    const currentAdvance = advances[index] ?? 0;
+    const pairWidth = context.measureText(
+      previousCharacter + character,
+    ).width;
+    const adjustment = pairWidth - previousAdvance - currentAdvance;
+    return Number.isFinite(adjustment) ? adjustment : 0;
+  });
+  const width = advances.reduce(
+    (sum, advance, index) =>
+      sum + advance + (kerningBefore[index] ?? 0),
+    0,
+  );
+  return { advances, kerningBefore, width: Math.max(0, width) };
 }
 
 export function sanitizeWord(value: string): string {
