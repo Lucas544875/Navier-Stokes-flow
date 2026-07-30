@@ -634,11 +634,12 @@ export class FluidSolver {
   }
 
   private uploadObstacle(texture: GPUTexture, mask: ObstacleMask): void {
+    const source = mask.boundaryField ?? mask.data;
     const bytesPerRow = Math.ceil(mask.width / 256) * 256;
     const upload =
       bytesPerRow === mask.width
-        ? mask.data
-        : copyWithPaddedRows(mask.data, mask.width, mask.height, bytesPerRow);
+        ? source
+        : copyWithPaddedRows(source, mask.width, mask.height, bytesPerRow);
     this.device.queue.writeTexture(
       { texture },
       upload,

@@ -11,13 +11,14 @@ Status values: `done`, `in progress`, `planned`.
 | WebGPU initialization | done | Adapter/device/context, validation scope, device-loss handling |
 | Fluid resource lifecycle | done | Grid-sized texture pairs are recreated on viewport tier changes |
 | Stable-fluid compute passes | done | Advection, curl, divergence, pressure, projection, boundary WGSL |
-| Binary text obstacle | done | Per-glyph CPU masks combine and upload as `r8unorm` |
+| Smooth text obstacle | done | 2× supersampled signed-distance field uploads as `r8unorm` |
+| Surface-normal boundary | done | Distance-field gradients preserve tangential flow on slopes |
 | Sharp text presentation | done | Independent glyph centers rendered on a high-DPI Canvas 2D overlay |
 | Text editing | done | Sanitized, debounced input uses transactional rebuild |
 | Glyph dragging | done | Each glyph moves independently; simulation awaits submitted boundary work |
 | Pointer fluid input | done | Button-independent pointer motion injects velocity and dye |
 | Ambient forcing extension | done | Solver-independent `ForcingProgram` and replaceable default |
-| Automated unit/type/build checks | done | 20 tests plus typecheck and production build via `npm run verify` |
+| Automated unit/type/build checks | done | 22 tests plus typecheck and production build via `npm run verify` |
 | WebGPU browser smoke test | planned | Manual or Playwright-compatible GPU environment |
 | Performance tuning | planned | Stable frame pacing on representative desktop/mobile GPUs |
 | Final chaos art direction | planned | Replace/tune default forcing without solver changes |

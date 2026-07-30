@@ -25,7 +25,13 @@ export interface SolverSettings {
 export interface ObstacleMask {
   width: number;
   height: number;
+  /** Binary CPU mask used for hit testing. */
   data: Uint8Array;
+  /**
+   * Optional signed-distance field encoded as unorm8. Values above 0.5 are
+   * solid and values below 0.5 are fluid.
+   */
+  boundaryField?: Uint8Array;
 }
 
 export const DEFAULT_SOLVER_SETTINGS: SolverSettings = {

@@ -11,6 +11,9 @@ export interface GlyphObstacleMask extends ObstacleMask {
   glyphIds: Int16Array;
 }
 
+const BOUNDARY_SUPERSAMPLE = 2;
+const BOUNDARY_DISTANCE_CELLS = 8;
+
 export class TextMaskGenerator {
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
@@ -71,8 +74,103 @@ export class TextMaskGenerator {
       }
     }
 
-    return { width, height, data: binary, glyphIds };
+    const boundaryField = this.generateBoundaryField(
+      word,
+      placements,
+      binary,
+      width,
+      height,
+    );
+    return { width, height, data: binary, boundaryField, glyphIds };
   }
+
+  private generateBoundaryField(
+    word: string,
+    placements: readonly GlyphPlacement[],
+    binary: Uint8Array,
+    width: number,
+    height: number,
+  ): Uint8Array {
+    const scale = BOUNDARY_SUPERSAMPLE;
+    const fieldWidth = width * scale;
+    const fieldHeight = height * scale;
+    this.canvas.width = fieldWidth;
+    this.canvas.height = fieldHeight;
+    this.context.clearRect(0, 0, fieldWidth, fieldHeight);
+
+    const layouts = layoutGlyphs(
+      this.context,
+      word,
+      placements,
+      fieldWidth,
+      fieldHeight,
+    );
+    this.context.fillStyle = "#fff";
+    this.context.textAlign = "center";
+    this.context.textBaseline = "alphabetic";
+    for (const layout of layouts) {
+      if (layout.placement.character === " ") {
+        continue;
+      }
+      this.context.font = fontDeclaration(layout.fontSize);
+      this.context.fillText(
+        layout.placement.character,
+        layout.centerX,
+        layout.baseline,
+      );
+    }
+
+    const rgba = this.context.getImageData(
+      0,
+      0,
+      fieldWidth,
+      fieldHeight,
+    ).data;
+    const highResolutionBinary = new Uint8Array(fieldWidth * fieldHeight);
+    for (let index = 0; index < highResolutionBinary.length; index += 1) {
+      highResolutionBinary[index] =
+        (rgba[index * 4 + 3] ?? 0) >= 112 ? 255 : 0;
+    }
+    const highResolutionField = buildSignedDistanceField(
+      highResolutionBinary,
+      fieldWidth,
+      fieldHeight,
+      BOUNDARY_DISTANCE_CELLS * scale,
+    );
+
+    return downsampleBoundaryField(
+      highResolutionField,
+      binary,
+      width,
+      height,
+      scale,
+    );
+  }
+}
+
+export function buildSignedDistanceField(
+  binary: Uint8Array,
+  width: number,
+  height: number,
+  maximumDistance = BOUNDARY_DISTANCE_CELLS,
+): Uint8Array {
+  if (binary.length !== width * height) {
+    throw new Error("Binary mask dimensions do not match its data.");
+  }
+  const distanceToSolid = chamferDistance(binary, width, height, true);
+  const distanceToFluid = chamferDistance(binary, width, height, false);
+  const field = new Uint8Array(binary.length);
+  const distanceScale = Math.max(1, maximumDistance) * 2;
+
+  for (let index = 0; index < binary.length; index += 1) {
+    const signedDistance =
+      (binary[index] ?? 0) > 0
+        ? Math.min(maximumDistance, distanceToFluid[index] ?? maximumDistance)
+        : -Math.min(maximumDistance, distanceToSolid[index] ?? maximumDistance);
+    const normalized = clamp(0.5 + signedDistance / distanceScale, 0, 1);
+    field[index] = Math.round(normalized * 255);
+  }
+  return field;
 }
 
 export function hitTestMask(
@@ -132,4 +230,107 @@ export function moveGlyph(
   }
   glyph.center = center;
   return true;
+}
+
+function chamferDistance(
+  binary: Uint8Array,
+  width: number,
+  height: number,
+  targetSolid: boolean,
+): Float32Array {
+  const infinity = width + height;
+  const diagonal = Math.SQRT2;
+  const result = new Float32Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    result[index] = ((binary[index] ?? 0) > 0) === targetSolid ? 0 : infinity;
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x;
+      let distance = result[index] ?? infinity;
+      if (x > 0) {
+        distance = Math.min(distance, (result[index - 1] ?? infinity) + 1);
+      }
+      if (y > 0) {
+        distance = Math.min(distance, (result[index - width] ?? infinity) + 1);
+        if (x > 0) {
+          distance = Math.min(
+            distance,
+            (result[index - width - 1] ?? infinity) + diagonal,
+          );
+        }
+        if (x + 1 < width) {
+          distance = Math.min(
+            distance,
+            (result[index - width + 1] ?? infinity) + diagonal,
+          );
+        }
+      }
+      result[index] = distance;
+    }
+  }
+
+  for (let y = height - 1; y >= 0; y -= 1) {
+    for (let x = width - 1; x >= 0; x -= 1) {
+      const index = y * width + x;
+      let distance = result[index] ?? infinity;
+      if (x + 1 < width) {
+        distance = Math.min(distance, (result[index + 1] ?? infinity) + 1);
+      }
+      if (y + 1 < height) {
+        distance = Math.min(distance, (result[index + width] ?? infinity) + 1);
+        if (x > 0) {
+          distance = Math.min(
+            distance,
+            (result[index + width - 1] ?? infinity) + diagonal,
+          );
+        }
+        if (x + 1 < width) {
+          distance = Math.min(
+            distance,
+            (result[index + width + 1] ?? infinity) + diagonal,
+          );
+        }
+      }
+      result[index] = distance;
+    }
+  }
+  return result;
+}
+
+function downsampleBoundaryField(
+  source: Uint8Array,
+  binary: Uint8Array,
+  width: number,
+  height: number,
+  scale: number,
+): Uint8Array {
+  const sourceWidth = width * scale;
+  const result = new Uint8Array(width * height);
+  const sampleCount = scale * scale;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      for (let offsetY = 0; offsetY < scale; offsetY += 1) {
+        for (let offsetX = 0; offsetX < scale; offsetX += 1) {
+          const sourceIndex =
+            (y * scale + offsetY) * sourceWidth + x * scale + offsetX;
+          sum += source[sourceIndex] ?? 0;
+        }
+      }
+      const index = y * width + x;
+      const averaged = Math.round(sum / sampleCount);
+      result[index] =
+        (binary[index] ?? 0) > 0
+          ? Math.max(128, averaged)
+          : Math.min(127, averaged);
+    }
+  }
+  return result;
+}
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value));
 }

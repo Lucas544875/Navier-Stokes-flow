@@ -65,10 +65,11 @@ The grid preserves the viewport aspect ratio.
 ## Obstacle representation
 
 `TextMaskGenerator` renders every glyph at its independent center to a CPU
-canvas at grid resolution. Alpha is thresholded to produce an
-`r8unorm`-compatible combined binary mask. A parallel CPU array records the
-topmost glyph id for hit testing. Because the intended typeface is heavy, no
-distance transform or multi-cell dilation is used in the first implementation.
+canvas. A binary mask and parallel topmost-glyph id array are retained for hit
+testing. For the solver, the glyphs are rendered at 2× simulation resolution,
+converted to a signed-distance field, and downsampled to an
+`r8unorm`-compatible boundary texture. Because the intended typeface is heavy,
+no multi-cell dilation is used.
 
 The visible word is not upscaled from this mask. `TextOverlayRenderer` draws
 the word directly at device resolution, preserving a sharp outline on high-DPI
@@ -87,13 +88,16 @@ the CPU copy of the current mask.
 
 ## Boundary approximation
 
-Solid cells have zero velocity. At a solid neighbour, the pressure solve uses
-the current-cell pressure (Neumann boundary), and velocity projection avoids
-sampling pressure across the wall. The boundary pass removes velocity
-components normal to neighbouring solid cells.
+Solid cells have zero velocity. In nearby fluid cells, the gradient of the
+signed-distance field supplies a smooth local surface normal. The boundary pass
+removes only velocity directed into that normal, preserving tangential velocity
+so flow follows diagonal and curved glyph surfaces. At a solid neighbour, the
+pressure solve uses the current-cell pressure (Neumann boundary), and velocity
+projection avoids sampling pressure across the wall.
 
-This is a grid-aligned embedded mask. It prioritizes stability and visual
-clarity over sub-cell geometric accuracy.
+The pressure solve remains a regular-grid approximation rather than a full
+cut-cell discretization, but surface deflection is no longer restricted to
+horizontal and vertical normals.
 
 ## Ambient forcing extension point
 
