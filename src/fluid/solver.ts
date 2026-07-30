@@ -1,6 +1,8 @@
 import advectShader from "./shaders/advect.wgsl?raw";
 import boundaryShader from "./shaders/boundary.wgsl?raw";
+import copyShader from "./shaders/copy.wgsl?raw";
 import curlShader from "./shaders/curl.wgsl?raw";
+import diffuseShader from "./shaders/diffuse.wgsl?raw";
 import divergenceShader from "./shaders/divergence.wgsl?raw";
 import gradientShader from "./shaders/gradient.wgsl?raw";
 import impulseShader from "./shaders/impulse.wgsl?raw";
@@ -18,7 +20,9 @@ import {
 interface ComputePipelines {
   advect: GPUComputePipeline;
   boundary: GPUComputePipeline;
+  copy: GPUComputePipeline;
   curl: GPUComputePipeline;
+  diffuse: GPUComputePipeline;
   vorticity: GPUComputePipeline;
   divergence: GPUComputePipeline;
   pressure: GPUComputePipeline;
@@ -63,6 +67,7 @@ interface FluidResources {
   pressure: TexturePair;
   divergence: TextureHandle;
   curl: TextureHandle;
+  diffusionSource: TextureHandle;
   obstacle: TextureHandle;
 }
 
@@ -78,6 +83,7 @@ export class FluidSolver {
   private readonly simUniformBuffer: GPUBuffer;
   private readonly velocityAdvectBuffer: GPUBuffer;
   private readonly dyeAdvectBuffer: GPUBuffer;
+  private readonly diffusionBuffer: GPUBuffer;
   private readonly impulseBuffers: GPUBuffer[] = [];
   private readonly settings: SolverSettings;
   private resources: FluidResources | undefined;
@@ -107,11 +113,16 @@ export class FluidSolver {
       settings.dyeDissipation,
       "dye advection uniforms",
     );
+    this.diffusionBuffer = this.createDiffusionBuffer(
+      settings.kinematicViscosity,
+    );
 
     this.pipelines = {
       advect: this.createComputePipeline("advect", advectShader),
       boundary: this.createComputePipeline("boundary", boundaryShader),
+      copy: this.createComputePipeline("copy", copyShader),
       curl: this.createComputePipeline("curl", curlShader),
+      diffuse: this.createComputePipeline("diffuse", diffuseShader),
       vorticity: this.createComputePipeline(
         "vorticity",
         vorticityShader,
@@ -254,6 +265,8 @@ export class FluidSolver {
     this.encodeCurl(pass, resources);
     this.encodeVorticity(pass, resources);
     this.encodeBoundary(pass, resources);
+    this.encodeDiffusion(pass, resources);
+    this.encodeBoundary(pass, resources);
     this.encodeProjection(pass, resources, this.settings.pressureIterations);
     this.encodeBoundary(pass, resources);
     this.encodeAdvect(
@@ -311,6 +324,7 @@ export class FluidSolver {
     this.simUniformBuffer.destroy();
     this.velocityAdvectBuffer.destroy();
     this.dyeAdvectBuffer.destroy();
+    this.diffusionBuffer.destroy();
     for (const buffer of this.impulseBuffers) {
       buffer.destroy();
     }
@@ -348,6 +362,12 @@ export class FluidSolver {
         "divergence",
       ),
       curl: this.createTexture(size, "r32float", singleUsage, "curl"),
+      diffusionSource: this.createTexture(
+        size,
+        "rgba16float",
+        simulationUsage,
+        "diffusion source velocity",
+      ),
       obstacle: this.createTexture(
         size,
         "r8unorm",
@@ -420,6 +440,20 @@ export class FluidSolver {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     this.device.queue.writeBuffer(buffer, 0, new Float32Array([value, 0, 0, 0]));
+    return buffer;
+  }
+
+  private createDiffusionBuffer(kinematicViscosity: number): GPUBuffer {
+    const buffer = this.device.createBuffer({
+      label: "velocity diffusion uniforms",
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(
+      buffer,
+      0,
+      new Float32Array([kinematicViscosity, 0, 0, 0]),
+    );
     return buffer;
   }
 
@@ -517,6 +551,39 @@ export class FluidSolver {
       { binding: 3, resource: resources.velocity.write.view },
     ]);
     resources.velocity.swap();
+  }
+
+  private encodeDiffusion(
+    pass: GPUComputePassEncoder,
+    resources: FluidResources,
+  ): void {
+    if (
+      this.settings.kinematicViscosity <= 0 ||
+      this.settings.viscosityIterations <= 0
+    ) {
+      return;
+    }
+
+    this.dispatch(pass, this.pipelines.copy, [
+      { binding: 0, resource: resources.velocity.read.view },
+      { binding: 1, resource: resources.diffusionSource.view },
+    ]);
+
+    for (
+      let iteration = 0;
+      iteration < this.settings.viscosityIterations;
+      iteration += 1
+    ) {
+      this.dispatch(pass, this.pipelines.diffuse, [
+        { binding: 0, resource: { buffer: this.simUniformBuffer } },
+        { binding: 1, resource: { buffer: this.diffusionBuffer } },
+        { binding: 2, resource: resources.diffusionSource.view },
+        { binding: 3, resource: resources.velocity.read.view },
+        { binding: 4, resource: resources.obstacle.view },
+        { binding: 5, resource: resources.velocity.write.view },
+      ]);
+      resources.velocity.swap();
+    }
   }
 
   private encodeProjection(
@@ -634,12 +701,11 @@ export class FluidSolver {
   }
 
   private uploadObstacle(texture: GPUTexture, mask: ObstacleMask): void {
-    const source = mask.boundaryField ?? mask.data;
     const bytesPerRow = Math.ceil(mask.width / 256) * 256;
     const upload =
       bytesPerRow === mask.width
-        ? source
-        : copyWithPaddedRows(source, mask.width, mask.height, bytesPerRow);
+        ? mask.data
+        : copyWithPaddedRows(mask.data, mask.width, mask.height, bytesPerRow);
     this.device.queue.writeTexture(
       { texture },
       upload,
@@ -664,6 +730,7 @@ export class FluidSolver {
     this.resources.pressure.destroy();
     this.resources.divergence.texture.destroy();
     this.resources.curl.texture.destroy();
+    this.resources.diffusionSource.texture.destroy();
     this.resources.obstacle.texture.destroy();
     this.resources = undefined;
   }

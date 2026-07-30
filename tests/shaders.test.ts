@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { WgslReflect } from "wgsl_reflect/wgsl_reflect.module.js";
 import advect from "../src/fluid/shaders/advect.wgsl?raw";
 import boundary from "../src/fluid/shaders/boundary.wgsl?raw";
+import copy from "../src/fluid/shaders/copy.wgsl?raw";
 import curl from "../src/fluid/shaders/curl.wgsl?raw";
+import diffuse from "../src/fluid/shaders/diffuse.wgsl?raw";
 import divergence from "../src/fluid/shaders/divergence.wgsl?raw";
 import gradient from "../src/fluid/shaders/gradient.wgsl?raw";
 import impulse from "../src/fluid/shaders/impulse.wgsl?raw";
@@ -13,7 +15,9 @@ import vorticity from "../src/fluid/shaders/vorticity.wgsl?raw";
 const computeShaders = {
   advect,
   boundary,
+  copy,
   curl,
+  diffuse,
   divergence,
   gradient,
   impulse,

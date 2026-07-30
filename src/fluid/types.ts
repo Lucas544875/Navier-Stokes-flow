@@ -17,6 +17,9 @@ export interface FluidImpulse {
 
 export interface SolverSettings {
   pressureIterations: number;
+  /** Kinematic viscosity in viewport-height² / second. */
+  kinematicViscosity: number;
+  viscosityIterations: number;
   velocityDissipation: number;
   dyeDissipation: number;
   curlStrength: number;
@@ -25,18 +28,14 @@ export interface SolverSettings {
 export interface ObstacleMask {
   width: number;
   height: number;
-  /** Binary CPU mask used for hit testing. */
   data: Uint8Array;
-  /**
-   * Optional signed-distance field encoded as unorm8. Values above 0.5 are
-   * solid and values below 0.5 are fluid.
-   */
-  boundaryField?: Uint8Array;
 }
 
 export const DEFAULT_SOLVER_SETTINGS: SolverSettings = {
   pressureIterations: 24,
-  velocityDissipation: 0.998,
+  kinematicViscosity: 0.000025,
+  viscosityIterations: 8,
+  velocityDissipation: 1,
   dyeDissipation: 0.996,
   curlStrength: 18,
 };

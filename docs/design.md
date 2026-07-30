@@ -43,11 +43,13 @@ simulation step contains:
 2. velocity advection;
 3. curl calculation and vorticity confinement;
 4. obstacle boundary enforcement;
-5. divergence calculation;
-6. Jacobi pressure solve;
-7. pressure-gradient subtraction;
-8. obstacle boundary enforcement;
-9. dye advection.
+5. implicit kinematic-viscosity diffusion;
+6. obstacle boundary enforcement;
+7. divergence calculation;
+8. Jacobi pressure solve;
+9. pressure-gradient subtraction;
+10. obstacle boundary enforcement;
+11. dye advection.
 
 Velocity, dye, and pressure use ping-pong textures. All interpolation used by
 the simulation is explicit in WGSL so the implementation does not depend on
@@ -65,11 +67,10 @@ The grid preserves the viewport aspect ratio.
 ## Obstacle representation
 
 `TextMaskGenerator` renders every glyph at its independent center to a CPU
-canvas. A binary mask and parallel topmost-glyph id array are retained for hit
-testing. For the solver, the glyphs are rendered at 2× simulation resolution,
-converted to a signed-distance field, and downsampled to an
-`r8unorm`-compatible boundary texture. Because the intended typeface is heavy,
-no multi-cell dilation is used.
+canvas. The alpha-thresholded binary mask is uploaded as an `r8unorm` obstacle
+texture. A parallel topmost-glyph id array is retained on the CPU for hit
+testing. Because the intended typeface is heavy, no multi-cell dilation is
+used.
 
 The visible word is not upscaled from this mask. `TextOverlayRenderer` draws
 the word directly at device resolution, preserving a sharp outline on high-DPI
@@ -90,16 +91,33 @@ per-cell glyph id in the CPU copy of the current mask.
 
 ## Boundary approximation
 
-Solid cells have zero velocity. In nearby fluid cells, the gradient of the
-signed-distance field supplies a smooth local surface normal. The boundary pass
-removes only velocity directed into that normal, preserving tangential velocity
-so flow follows diagonal and curved glyph surfaces. At a solid neighbour, the
-pressure solve uses the current-cell pressure (Neumann boundary), and velocity
-projection avoids sampling pressure across the wall.
+Solid cells and the outer viewport boundary have zero velocity. Fluid cells
+adjacent to the binary mask have their grid-face normal velocity set to zero,
+enforcing non-penetration without estimating a signed-distance normal. The
+viscosity solve treats solid neighbours as zero-velocity Dirichlet samples,
+providing a grid-based no-slip wall and viscous boundary layer. The pressure
+solve uses the current-cell pressure at a solid neighbour (Neumann pressure
+boundary).
 
-The pressure solve remains a regular-grid approximation rather than a full
-cut-cell discretization, but surface deflection is no longer restricted to
-horizontal and vertical normals.
+The previous signed-distance normal projection has been removed. Geometry
+remains aligned to the simulation grid rather than using a cut-cell
+discretization.
+
+## Kinematic viscosity
+
+`kinematicViscosity` is expressed in viewport-height² per second. The default
+is `2.5e-5`, with eight Jacobi iterations. Since simulation cells are square
+and viewport height is one length unit:
+
+```text
+Δx = 1 / gridHeight
+α  = ν Δt / Δx² = ν Δt gridHeight²
+uⁿ⁺¹ᵏ⁺¹ = (u₀ + α Σneighbours(uⁿ⁺¹ᵏ)) / (1 + 4α)
+```
+
+The advected velocity is retained in a third texture while the Jacobi estimate
+ping-pongs. `velocityDissipation` is `1.0`; velocity smoothing therefore comes
+from the explicit physical coefficient rather than uniform artistic damping.
 
 ## Ambient forcing extension point
 
@@ -165,7 +183,7 @@ cannot be meaningfully exercised in the default DOM-only unit environment.
 ## Deliberate non-goals for the first implementation
 
 - WebGL fallback
-- engineering-grade viscosity or boundary accuracy
+- engineering-grade cut-cell boundary accuracy
 - vector glyph parsing
 - signed-distance-field text rendering
 - Worker/OffscreenCanvas execution

@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-07-30
+Last updated: 2026-07-31
 
 Status values: `done`, `in progress`, `planned`.
 
@@ -11,8 +11,9 @@ Status values: `done`, `in progress`, `planned`.
 | WebGPU initialization | done | Adapter/device/context, validation scope, device-loss handling |
 | Fluid resource lifecycle | done | Grid-sized texture pairs are recreated on viewport tier changes |
 | Stable-fluid compute passes | done | Advection, curl, divergence, pressure, projection, boundary WGSL |
-| Smooth text obstacle | done | 2× supersampled signed-distance field uploads as `r8unorm` |
-| Surface-normal boundary | done | Distance-field gradients preserve tangential flow on slopes |
+| Binary text obstacle | done | Per-glyph threshold mask uploads as `r8unorm` |
+| No-slip boundary | done | Solid and outer-wall velocity is zero; normal projection removed |
+| Kinematic viscosity | done | Implicit velocity diffusion with configurable `ν` and iteration count |
 | Sharp text presentation | done | Independent glyph centers rendered on a high-DPI Canvas 2D overlay |
 | Text editing | done | Sanitized, debounced input preserves an empty obstacle state |
 | Glyph dragging | done | Each glyph moves independently; simulation awaits submitted boundary work |
