@@ -12,6 +12,7 @@ export interface GlyphPlacement {
   id: number;
   character: string;
   center: NormalizedPoint;
+  rotation: number;
 }
 
 export interface GlyphRenderLayout {
@@ -20,7 +21,11 @@ export interface GlyphRenderLayout {
   centerX: number;
   centerY: number;
   baseline: number;
+  width: number;
+  height: number;
 }
+
+export type GlyphInteractionMode = "translate" | "rotate";
 
 interface TextMeasurement {
   width: number;
@@ -60,6 +65,7 @@ export function createGlyphPlacements(
         x: (cursor + advance / 2) / width,
         y: clamp(center.y, 0, 1),
       },
+      rotation: 0,
     };
     cursor += advance;
     return placement;
@@ -92,8 +98,34 @@ export function layoutGlyphs(
         (metrics.actualBoundingBoxAscent -
           metrics.actualBoundingBoxDescent) /
           2,
+      width: Math.max(1, metrics.width),
+      height: Math.max(
+        1,
+        metrics.actualBoundingBoxAscent +
+          metrics.actualBoundingBoxDescent,
+      ),
     };
   });
+}
+
+export function classifyGlyphGrab(
+  layout: GlyphRenderLayout,
+  point: NormalizedPoint,
+  centerThreshold = 0.7,
+): GlyphInteractionMode {
+  const deltaX = point.x - layout.centerX;
+  const deltaY = point.y - layout.centerY;
+  const cosine = Math.cos(layout.placement.rotation);
+  const sine = Math.sin(layout.placement.rotation);
+  const localX = cosine * deltaX + sine * deltaY;
+  const localY = -sine * deltaX + cosine * deltaY;
+  const radiusX = Math.max(1, layout.width / 2);
+  const radiusY = Math.max(1, layout.height / 2);
+  const normalizedDistance = Math.hypot(
+    localX / radiusX,
+    localY / radiusY,
+  );
+  return normalizedDistance <= centerThreshold ? "translate" : "rotate";
 }
 
 export function fitGlyphFontSize(

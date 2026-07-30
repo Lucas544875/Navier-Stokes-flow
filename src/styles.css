@@ -64,8 +64,16 @@ input {
   cursor: grab;
 }
 
+#fluid-canvas.is-rotate {
+  cursor: crosshair;
+}
+
 #fluid-canvas.is-dragging-word {
   cursor: grabbing;
+}
+
+#fluid-canvas.is-dragging-word.is-rotating-glyph {
+  cursor: ew-resize;
 }
 
 #text-canvas {

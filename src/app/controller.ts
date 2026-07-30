@@ -7,6 +7,7 @@ import {
 } from "../fluid/types";
 import {
   sanitizeWord,
+  type GlyphInteractionMode,
   type GlyphPlacement,
   type NormalizedPoint,
   WORD_FONT_FAMILY,
@@ -28,7 +29,9 @@ type AppState =
 interface WordDragPointer {
   id: number;
   glyphId: number;
+  mode: GlyphInteractionMode;
   dragOffset: NormalizedPoint;
+  previousAngle: number;
 }
 
 interface FieldPointerSample {
@@ -160,19 +163,31 @@ export class AppController {
     if (!glyph) {
       return;
     }
+    const mode = this.overlay.classifyGrab(
+      this.word,
+      this.glyphs,
+      glyphId,
+      point,
+    );
     this.elements.fluidCanvas.setPointerCapture(event.pointerId);
     this.fieldPointerSample = undefined;
     this.state = "dragging-word";
     this.wordDragPointer = {
       id: event.pointerId,
       glyphId,
+      mode,
       dragOffset: {
         x: glyph.center.x - point.x,
         y: glyph.center.y - point.y,
       },
+      previousAngle: this.pointerAngle(point, glyph.center),
     };
     this.elements.fluidCanvas.classList.add("is-dragging-word");
-    this.overlay.draw(this.word, this.glyphs, glyphId);
+    this.elements.fluidCanvas.classList.toggle(
+      "is-rotating-glyph",
+      mode === "rotate",
+    );
+    this.overlay.draw(this.word, this.glyphs, { glyphId, mode });
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -181,14 +196,32 @@ export class AppController {
       this.wordDragPointer &&
       this.wordDragPointer.id === event.pointerId
     ) {
-      moveGlyph(this.glyphs, this.wordDragPointer.glyphId, {
-        x: clamp(point.x + this.wordDragPointer.dragOffset.x, 0.03, 0.97),
-        y: clamp(point.y + this.wordDragPointer.dragOffset.y, 0.06, 0.94),
-      });
+      const glyph = this.glyphs.find(
+        (placement) => placement.id === this.wordDragPointer?.glyphId,
+      );
+      if (!glyph) {
+        return;
+      }
+      if (this.wordDragPointer.mode === "translate") {
+        moveGlyph(this.glyphs, this.wordDragPointer.glyphId, {
+          x: clamp(point.x + this.wordDragPointer.dragOffset.x, 0.03, 0.97),
+          y: clamp(point.y + this.wordDragPointer.dragOffset.y, 0.06, 0.94),
+        });
+      } else {
+        const angle = this.pointerAngle(point, glyph.center);
+        glyph.rotation += shortestAngleDelta(
+          angle,
+          this.wordDragPointer.previousAngle,
+        );
+        this.wordDragPointer.previousAngle = angle;
+      }
       this.overlay.draw(
         this.word,
         this.glyphs,
-        this.wordDragPointer.glyphId,
+        {
+          glyphId: this.wordDragPointer.glyphId,
+          mode: this.wordDragPointer.mode,
+        },
       );
       return;
     }
@@ -201,9 +234,22 @@ export class AppController {
     const hoveredGlyphId = this.mask
       ? hitTestGlyphMask(this.mask, point.x, point.y)
       : null;
+    const hoveredMode =
+      hoveredGlyphId === null
+        ? null
+        : this.overlay.classifyGrab(
+            this.word,
+            this.glyphs,
+            hoveredGlyphId,
+            point,
+          );
     this.elements.fluidCanvas.classList.toggle(
       "is-word",
-      hoveredGlyphId !== null,
+      hoveredMode === "translate",
+    );
+    this.elements.fluidCanvas.classList.toggle(
+      "is-rotate",
+      hoveredMode === "rotate",
     );
     if (hoveredGlyphId !== null) {
       this.fieldPointerSample = undefined;
@@ -265,7 +311,7 @@ export class AppController {
   private readonly onPointerLeave = (): void => {
     if (!this.wordDragPointer) {
       this.fieldPointerSample = undefined;
-      this.elements.fluidCanvas.classList.remove("is-word");
+      this.elements.fluidCanvas.classList.remove("is-word", "is-rotate");
     }
   };
 
@@ -389,6 +435,17 @@ export class AppController {
     };
   }
 
+  private pointerAngle(
+    point: NormalizedPoint,
+    center: NormalizedPoint,
+  ): number {
+    const bounds = this.elements.fluidCanvas.getBoundingClientRect();
+    return Math.atan2(
+      (point.y - center.y) * bounds.height,
+      (point.x - center.x) * bounds.width,
+    );
+  }
+
   private releasePointer(pointerId: number): void {
     if (this.elements.fluidCanvas.hasPointerCapture(pointerId)) {
       this.elements.fluidCanvas.releasePointerCapture(pointerId);
@@ -397,7 +454,9 @@ export class AppController {
     this.fieldPointerSample = undefined;
     this.elements.fluidCanvas.classList.remove(
       "is-word",
+      "is-rotate",
       "is-dragging-word",
+      "is-rotating-glyph",
     );
   }
 
@@ -425,6 +484,13 @@ function hueToRgb(hue: number): readonly [number, number, number] {
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function shortestAngleDelta(current: number, previous: number): number {
+  return Math.atan2(
+    Math.sin(current - previous),
+    Math.cos(current - previous),
+  );
 }
 
 function toErrorMessage(error: unknown): string {

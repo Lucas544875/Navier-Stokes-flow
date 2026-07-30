@@ -58,11 +58,15 @@ export class TextMaskGenerator {
       this.context.textAlign = "center";
       this.context.textBaseline = "alphabetic";
       this.context.fillStyle = "#fff";
+      this.context.save();
+      this.context.translate(layout.centerX, layout.centerY);
+      this.context.rotate(layout.placement.rotation);
       this.context.fillText(
         layout.placement.character,
-        layout.centerX,
-        layout.baseline,
+        0,
+        layout.baseline - layout.centerY,
       );
+      this.context.restore();
 
       const rgba = this.context.getImageData(0, 0, width, height).data;
       for (let index = 0; index < binary.length; index += 1) {
@@ -113,11 +117,15 @@ export class TextMaskGenerator {
         continue;
       }
       this.context.font = fontDeclaration(layout.fontSize);
+      this.context.save();
+      this.context.translate(layout.centerX, layout.centerY);
+      this.context.rotate(layout.placement.rotation);
       this.context.fillText(
         layout.placement.character,
-        layout.centerX,
-        layout.baseline,
+        0,
+        layout.baseline - layout.centerY,
       );
+      this.context.restore();
     }
 
     const rgba = this.context.getImageData(

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  classifyGlyphGrab,
   createGlyphPlacements,
   layoutGlyphs,
   sanitizeWord,
@@ -56,6 +57,27 @@ describe("glyph layout", () => {
     const originalSecond = { ...placements[1]!.center };
     placements[0]!.center = { x: 0.1, y: 0.2 };
     expect(placements[1]?.center).toEqual(originalSecond);
+  });
+
+  it("uses the glyph centre for translation and its edge for rotation", () => {
+    const placement = {
+      id: 0,
+      character: "F",
+      center: { x: 0.5, y: 0.5 },
+      rotation: Math.PI / 4,
+    };
+    const layout = {
+      placement,
+      fontSize: 100,
+      centerX: 200,
+      centerY: 150,
+      baseline: 180,
+      width: 80,
+      height: 120,
+    };
+
+    expect(classifyGlyphGrab(layout, { x: 200, y: 150 })).toBe("translate");
+    expect(classifyGlyphGrab(layout, { x: 242, y: 108 })).toBe("rotate");
   });
 });
 

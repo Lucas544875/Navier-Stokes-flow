@@ -8,8 +8,8 @@ This project is a single static page and assumes a WebGPU-capable browser. The
 fluid is an artistic, stable two-dimensional approximation of incompressible
 Navier–Stokes flow rather than an engineering solver.
 
-Each glyph in the word has its own normalized center. The combined word is
-represented as:
+Each glyph in the word has its own normalized center and rotation angle. The
+combined word is represented as:
 
 1. a binary solid mask plus a per-cell glyph id at simulation resolution; and
 2. a high-DPI Canvas 2D overlay at display resolution.
@@ -82,9 +82,11 @@ pause → build mask → upload mask → enforce wall → solve pressure/project
       → await submitted GPU work → resume
 ```
 
-During a glyph drag, only the selected glyph follows the pointer while the old
-simulation state remains frozen. Hit testing samples the per-cell glyph id in
-the CPU copy of the current mask.
+During a glyph interaction, only the selected glyph changes while the old
+simulation state remains frozen. A grab in the inner 70% of the glyph's
+rotation-aware bounding ellipse translates it. A grab farther from the centre
+rotates it from accumulated pointer-angle changes. Hit testing samples the
+per-cell glyph id in the CPU copy of the current mask.
 
 ## Boundary approximation
 
@@ -129,7 +131,8 @@ The controller has four explicit states:
 Pointer Events and pointer capture are used for mouse, touch, and pen input.
 Pointer movement outside the mask queues Gaussian velocity and dye impulses;
 no button press is required. Pointer capture and dragging are reserved for
-moving an individual glyph.
+moving or rotating an individual glyph. Translate and rotate regions use
+different cursors, and rotation displays a circular guide.
 
 Text input is sanitized to printable Latin letters, numbers, spaces, hyphens,
 and underscores, limited to 18 characters. Updates are debounced before the
