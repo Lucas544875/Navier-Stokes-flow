@@ -10,9 +10,6 @@
     "test": "vitest run",
     "verify": "npm run test && npm run typecheck && npm run build"
   },
-  "dependencies": {
-    "@fontsource/archivo-black": "^5.2.7"
-  },
   "devDependencies": {
     "@webgpu/types": "^0.1.71",
     "typescript": "^7.0.2",

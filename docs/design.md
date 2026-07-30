@@ -76,6 +76,13 @@ The visible word is not upscaled from this mask. `TextOverlayRenderer` draws
 the word directly at device resolution, preserving a sharp outline on high-DPI
 displays.
 
+The obstacle and overlay use the self-hosted static DINish Black v4.007
+webfont at weight 900. The application awaits that exact font face before
+measuring or rasterizing glyphs, so the CPU obstacle mask and visible overlay
+share the same metrics. DINish is distributed under the SIL Open Font License
+1.1; the license text is copied into production as
+`/licenses/DINish-OFL.txt`.
+
 Obstacle changes are transactional:
 
 ```text

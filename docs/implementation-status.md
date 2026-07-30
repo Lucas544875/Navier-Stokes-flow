@@ -14,7 +14,7 @@ Status values: `done`, `in progress`, `planned`.
 | Binary text obstacle | done | Per-glyph threshold mask uploads as `r8unorm` |
 | No-slip boundary | done | Solid and outer-wall velocity is zero; normal projection removed |
 | Kinematic viscosity | done | Implicit velocity diffusion with configurable `ν` and iteration count |
-| Sharp text presentation | done | Independent glyph centers rendered on a high-DPI Canvas 2D overlay |
+| Sharp text presentation | done | Self-hosted DINish Black v4.007 renders independent glyphs on a high-DPI Canvas 2D overlay |
 | Text editing | done | Sanitized, debounced input preserves an empty obstacle state |
 | Glyph dragging | done | Each glyph moves independently; simulation awaits submitted boundary work |
 | Glyph rotation | done | Centre grabs translate; outer grabs rotate with a circular guide |

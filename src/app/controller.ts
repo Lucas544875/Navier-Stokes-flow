@@ -11,6 +11,7 @@ import {
   type GlyphPlacement,
   type NormalizedPoint,
   WORD_FONT_FAMILY,
+  WORD_FONT_WEIGHT,
 } from "../typography/layout";
 import {
   hitTestGlyphMask,
@@ -79,7 +80,9 @@ export class AppController {
   }
 
   static async create(elements: AppElements): Promise<AppController> {
-    await document.fonts.load(`400 100px ${WORD_FONT_FAMILY}`);
+    await document.fonts.load(
+      `${WORD_FONT_WEIGHT} 100px ${WORD_FONT_FAMILY}`,
+    );
     await document.fonts.ready;
 
     let controller: AppController | undefined;

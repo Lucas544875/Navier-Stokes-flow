@@ -1,5 +1,5 @@
-export const WORD_FONT_FAMILY = '"Archivo Black"';
-export const WORD_FONT_WEIGHT = 400;
+export const WORD_FONT_FAMILY = '"DINish"';
+export const WORD_FONT_WEIGHT = 900;
 export const WORD_MAX_WIDTH = 0.82;
 export const WORD_MAX_HEIGHT = 0.34;
 

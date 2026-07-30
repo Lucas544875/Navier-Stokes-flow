@@ -1,4 +1,10 @@
-@import "@fontsource/archivo-black";
+@font-face {
+  font-family: "DINish";
+  src: url("./assets/fonts/DINish-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: block;
+}
 
 :root {
   font-family:
@@ -129,7 +135,7 @@ input {
   outline: 0;
   color: #f4f1e9;
   background: rgb(255 255 255 / 7%);
-  font-family: "Archivo Black", sans-serif;
+  font-family: "DINish", sans-serif;
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
