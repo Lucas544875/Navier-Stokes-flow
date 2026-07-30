@@ -33,7 +33,7 @@ export interface ObstacleMask {
 
 export const DEFAULT_SOLVER_SETTINGS: SolverSettings = {
   pressureIterations: 24,
-  kinematicViscosity: 0.000025,
+  kinematicViscosity: 0.000055,
   viscosityIterations: 8,
   velocityDissipation: 1,
   dyeDissipation: 0.996,

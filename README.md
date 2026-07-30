@@ -10,6 +10,7 @@ verification together:
 
 - [Architecture and design](docs/design.md)
 - [Implementation status](docs/implementation-status.md)
+- [流体パラメータ調整リファレンス（日本語）](docs/fluid-parameters.ja.md)
 - `npm run verify` — unit tests, TypeScript checks, and a production build
 - `npm run dev` — local development server
 

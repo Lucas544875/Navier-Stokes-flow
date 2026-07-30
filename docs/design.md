@@ -106,7 +106,7 @@ discretization.
 ## Kinematic viscosity
 
 `kinematicViscosity` is expressed in viewport-height² per second. The default
-is `2.5e-5`, with eight Jacobi iterations. Since simulation cells are square
+is `5.5e-5`, with eight Jacobi iterations. Since simulation cells are square
 and viewport height is one length unit:
 
 ```text
