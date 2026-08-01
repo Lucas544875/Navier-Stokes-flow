@@ -1,5 +1,6 @@
 import advectShader from "./shaders/advect.wgsl?raw";
 import boundaryShader from "./shaders/boundary.wgsl?raw";
+import clearPressureShader from "./shaders/clear-pressure.wgsl?raw";
 import copyShader from "./shaders/copy.wgsl?raw";
 import curlShader from "./shaders/curl.wgsl?raw";
 import diffuseShader from "./shaders/diffuse.wgsl?raw";
@@ -20,6 +21,7 @@ import {
 interface ComputePipelines {
   advect: GPUComputePipeline;
   boundary: GPUComputePipeline;
+  clearPressure: GPUComputePipeline;
   copy: GPUComputePipeline;
   curl: GPUComputePipeline;
   diffuse: GPUComputePipeline;
@@ -121,6 +123,10 @@ export class FluidSolver {
     this.pipelines = {
       advect: this.createComputePipeline("advect", advectShader),
       boundary: this.createComputePipeline("boundary", boundaryShader),
+      clearPressure: this.createComputePipeline(
+        "clear pressure",
+        clearPressureShader,
+      ),
       copy: this.createComputePipeline("copy", copyShader),
       curl: this.createComputePipeline("curl", curlShader),
       diffuse: this.createComputePipeline("diffuse", diffuseShader),
@@ -312,6 +318,7 @@ export class FluidSolver {
     const pass = encoder.beginComputePass({
       label: "obstacle stabilization",
     });
+    this.encodeClearPressure(pass, resources);
     this.encodeBoundary(pass, resources);
     this.encodeProjection(
       pass,
@@ -557,6 +564,18 @@ export class FluidSolver {
       { binding: 3, resource: resources.velocity.write.view },
     ]);
     resources.velocity.swap();
+  }
+
+  private encodeClearPressure(
+    pass: GPUComputePassEncoder,
+    resources: FluidResources,
+  ): void {
+    this.dispatch(pass, this.pipelines.clearPressure, [
+      { binding: 0, resource: resources.pressure.first.view },
+    ]);
+    this.dispatch(pass, this.pipelines.clearPressure, [
+      { binding: 0, resource: resources.pressure.second.view },
+    ]);
   }
 
   private encodeDiffusion(

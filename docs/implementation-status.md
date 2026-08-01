@@ -20,7 +20,7 @@ Status values: `done`, `in progress`, `planned`.
 | Glyph rotation | done | Centre grabs translate; outer grabs rotate with a circular guide |
 | Pointer fluid input | done | Button-independent pointer motion injects velocity and dye |
 | Ambient forcing extension | done | Solver-independent `ForcingProgram` and replaceable default |
-| Automated unit/type/build checks | done | 27 tests plus typecheck and production build via `npm run verify` |
+| Automated unit/type/build checks | done | 28 tests plus typecheck and production build via `npm run verify` |
 | WebGPU browser smoke test | planned | Manual or Playwright-compatible GPU environment |
 | Performance tuning | planned | Stable frame pacing on representative desktop/mobile GPUs |
 | Final chaos art direction | in progress | Uniform right-edge inlet with independent white dye tracers; visual tuning remains |

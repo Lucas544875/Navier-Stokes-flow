@@ -91,8 +91,8 @@ share the same metrics. DINish is distributed under the SIL Open Font License
 Obstacle changes are transactional:
 
 ```text
-pause → build mask → upload mask → enforce wall → solve pressure/project
-      → await submitted GPU work → resume
+pause → build mask → upload mask → reset relative pressure → enforce wall
+      → solve pressure/project → await submitted GPU work → resume
 ```
 
 During a glyph interaction, only the selected glyph changes while the old
@@ -100,6 +100,12 @@ simulation state remains frozen. A grab in the inner 70% of the glyph's
 rotation-aware bounding ellipse translates it. A grab farther from the centre
 rotates it from accumulated pointer-angle changes. Hit testing samples the
 per-cell glyph id in the CPU copy of the current mask.
+
+Cells released by a moved glyph already contain zero velocity and no dye from
+the previous solid-boundary passes. Before projecting the rebuilt geometry,
+both pressure textures are cleared to zero relative pressure. This prevents an
+arbitrary warm-start pressure offset in the surrounding fluid from becoming a
+spurious pressure gradient across the newly released cells.
 
 ## Boundary approximation
 
