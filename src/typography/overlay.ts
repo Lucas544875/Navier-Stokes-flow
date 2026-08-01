@@ -118,8 +118,8 @@ export class TextOverlayRenderer {
         : "rgba(160, 210, 255, 0.25)";
       this.context.shadowBlur = glow;
       this.context.fillStyle = dragging
-        ? "rgba(248, 250, 246, 0.98)"
-        : "rgba(235, 238, 232, 0.94)";
+        ? "rgba(248, 250, 246, 1)"
+        : "rgba(235, 238, 232, 1)";
       this.context.save();
       this.context.translate(layout.centerX, layout.centerY);
       this.context.rotate(layout.placement.rotation);
