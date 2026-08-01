@@ -4,7 +4,7 @@ struct SimUniforms {
   dt: f32,
   curlStrength: f32,
   time: f32,
-  _padding: f32,
+  inletSpeed: f32,
 }
 
 @group(0) @binding(0) var<uniform> sim: SimUniforms;
@@ -13,13 +13,11 @@ struct SimUniforms {
 @group(0) @binding(3) var outputTexture: texture_storage_2d<rgba16float, write>;
 
 fn isSolid(coordinate: vec2<i32>, maximum: vec2<i32>) -> bool {
-  if (
-    coordinate.x < 0 ||
-    coordinate.y < 0 ||
-    coordinate.x > maximum.x ||
-    coordinate.y > maximum.y
-  ) {
+  if (coordinate.y <= 0 || coordinate.y >= maximum.y) {
     return true;
+  }
+  if (coordinate.x < 0 || coordinate.x > maximum.x) {
+    return false;
   }
   return textureLoad(obstacleTexture, coordinate, 0).r > 0.5;
 }
@@ -32,11 +30,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
   let coordinate = vec2<i32>(id.xy);
   let maximum = vec2<i32>(sim.resolution) - vec2<i32>(1);
-  let isOuterWall =
-    coordinate.x == 0 ||
-    coordinate.y == 0 ||
-    coordinate.x == maximum.x ||
-    coordinate.y == maximum.y;
+  let isOuterWall = coordinate.y == 0 || coordinate.y == maximum.y;
 
   if (isSolid(coordinate, maximum) || isOuterWall) {
     textureStore(outputTexture, coordinate, vec4<f32>(0.0));
@@ -45,6 +39,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
   let sourceVelocity = textureLoad(velocityTexture, coordinate, 0);
   var velocity = sourceVelocity.xy;
+  if (coordinate.x == maximum.x) {
+    velocity = vec2<f32>(
+      -max(0.0, sim.inletSpeed) * sim.resolution.y,
+      0.0,
+    );
+  }
   if (
     isSolid(coordinate + vec2<i32>(-1, 0), maximum) ||
     isSolid(coordinate + vec2<i32>(1, 0), maximum)

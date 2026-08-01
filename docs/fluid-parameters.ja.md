@@ -1,6 +1,6 @@
 # 流体パラメータ調整リファレンス
 
-最終更新: 2026-07-31
+最終更新: 2026-08-01
 
 このページは、流体の挙動と最終的な見た目を調整する値の所在を日本語で
 まとめたものです。現状はすべての値が単一ファイルに集約されているわけでは
@@ -8,7 +8,7 @@
 
 - ソルバー本体: `src/fluid/types.ts`
 - 計算解像度: `src/fluid/types.ts`
-- 無操作時の外力: `src/forcing/orbiting.ts`
+- 無操作時の外力: `src/forcing/wind-tunnel.ts`
 - ポインタ入力の外力: `src/app/controller.ts`
 - 時間刻みと実行上限: `src/app/controller.ts`, `src/fluid/solver.ts`
 - 最終描画: `src/fluid/shaders/render.wgsl`
@@ -25,7 +25,8 @@
 | `viscosityIterations` | `8` | 粘性拡散のJacobi反復回数。増やすと、特に粘性が大きい場合の拡散解が収束しやすい | 反復回数にほぼ比例 |
 | `velocityDissipation` | `1` | 移流時に速度へ一様に掛ける経験的減衰。現在は減衰なしで、速度の散逸を主に動粘性係数へ任せている | 変化なし |
 | `dyeDissipation` | `0.996` | 1ステップごとの色素減衰。小さくすると軌跡が早く消える | 変化なし |
-| `curlStrength` | `18` | 消えやすい渦を補う渦度閉じ込めの強度。増やすと細かい巻き込みが強くなるが、物理係数ではなく芸術的な補正 | 変化なし |
+| `curlStrength` | `1` | 消えやすい渦を補う渦度閉じ込めの強度。増やすと細かい巻き込みが強くなるが、物理係数ではなく芸術的な補正 | 変化なし |
+| `inletSpeed` | `0.3` | 右端全体へ直接設定する左向きの流入速度（ビューポート高/秒） | 変化なし |
 
 動粘性拡散では、次の係数を使って速度を陰的に解いています。
 
@@ -55,21 +56,25 @@
 ## 無操作時の外力
 
 無操作でも流れを動かす処理は、ソルバーから独立した
-`src/forcing/orbiting.ts` の `OrbitingForcingProgram` にあります。
+`src/forcing/wind-tunnel.ts` の `WindTunnelForcingProgram` にあります。
 
 `DEFAULT_SETTINGS` で公開されている値は次のとおりです。
 
 | パラメータ | 既定値 | 意味 |
 |---|---:|---|
-| `sourceCount` | `2` | 周回する外力源の数 |
-| `radiusCells` | `15` | 1つの外力源が影響する半径（セル数） |
-| `force` | `52` | 注入する速度の強さ |
-| `dyeAmount` | `0.055` | 注入する色素量 |
+| `jetCount` | `5` | 白いスモークラインの数 |
+| `openingHeight` | `0.76` | 流入口が画面高に占める割合 |
+| `radiusCells` | `13` | 1つのスモークラインが影響する最小半径（セル数） |
+| `radiusSpacingRatio` | `0.01` | ライン間隔に対する半径の比率。小さくすると流れが細くなる |
+| `dyeAmount` | `0.034` | 右端から注入する白い色素量 |
+| `inletX` | `0.985` | 右端の流入口位置 |
 
-軌道半径、進行速度、色相変化、上下方向の比率は、同ファイルの
-`update()` 内にある固定値です。`prefers-reduced-motion` が有効な環境では、
-外力と色素量へ `0.22` が掛かります。このクラスを差し替えることで、
-ノイズ、音声連動、時間シーケンスなどをソルバーへ手を入れず実装できます。
+各サンプルの位置は時間で動かず、白い色素だけを注入して速度は変更しません。
+流速は `DEFAULT_SOLVER_SETTINGS.inletSpeed` により右端全体へ一様に直接設定され、
+点ジェットの間隔には依存しません。文字で分岐した流れは左側に後流と渦を作り、
+開いた左端から自然に流出します。上下境界は風洞の壁として速度をゼロにします。
+`prefers-reduced-motion` が有効な環境では、流入速度と色素量へ `0.22` が
+掛かります。従来の `OrbitingForcingProgram` は代替実装として残しています。
 
 ## ポインタ入力の外力
 
@@ -114,7 +119,7 @@
 2. 粘性を大きくして解が粗く見える場合だけ `viscosityIterations` を増やす。
 3. 体積の保持や障害物付近の挙動は `pressureIterations` で調整する。
 4. 渦の演出は `curlStrength` で調整する。
-5. 無操作時の動きは `OrbitingForcingProgram` だけで調整する。
+5. 一様流の速度は `inletSpeed`、白い可視化線は `WindTunnelForcingProgram` で調整する。
 6. 流れを変えず明るさだけ直したい場合は `render.wgsl` を調整する。
 
 設定変更後は `npm run verify` を実行し、可能であれば実際のWebGPU環境で

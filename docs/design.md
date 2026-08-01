@@ -1,6 +1,6 @@
 # Architecture and design
 
-Last updated: 2026-07-30
+Last updated: 2026-08-01
 
 ## Product boundary
 
@@ -103,13 +103,16 @@ per-cell glyph id in the CPU copy of the current mask.
 
 ## Boundary approximation
 
-Solid cells and the outer viewport boundary have zero velocity. Fluid cells
-adjacent to the binary mask have their grid-face normal velocity set to zero,
-enforcing non-penetration without estimating a signed-distance normal. The
-viscosity solve treats solid neighbours as zero-velocity Dirichlet samples,
-providing a grid-based no-slip wall and viscous boundary layer. The pressure
-solve uses the current-cell pressure at a solid neighbour (Neumann pressure
-boundary).
+Solid cells and the upper and lower viewport boundaries have zero velocity.
+The right boundary prescribes a uniform leftward inlet velocity, while the
+left boundary uses clamped zero-gradient ghost samples and does not zero its
+horizontal velocity, allowing the wind-tunnel flow to leave the simulation.
+Fluid cells adjacent to the binary mask have their grid-face normal velocity
+set to zero, enforcing non-penetration without estimating a signed-distance
+normal. The viscosity solve treats solid neighbours as zero-velocity Dirichlet
+samples, providing a grid-based no-slip wall and viscous boundary layer. The
+pressure solve uses the current-cell pressure at a solid neighbour (Neumann
+pressure boundary).
 
 The previous signed-distance normal projection has been removed. Geometry
 remains aligned to the simulation grid rather than using a cut-cell
@@ -145,9 +148,16 @@ interface ForcingProgram {
 }
 ```
 
-The initial `OrbitingForcingProgram` is only a default implementation. Colour,
-paths, source count, noise, audio reactivity, or scripted sequences can be
-changed without editing the solver, interaction controller, or WGSL passes.
+The default `WindTunnelForcingProgram` places five fixed white dye tracers
+along the right edge without adding velocity. The uniform flow is instead
+prescribed independently by the solver's right boundary, and the open left
+boundary lets velocity and dye leave naturally. This separates the velocity
+field from its sparse visualization: the inlet remains uniform while the white
+lines reveal flow separation around the glyphs.
+
+The older `OrbitingForcingProgram` remains available as an alternate forcing
+implementation. Colour, paths, source count, noise, audio reactivity, or
+scripted sequences can be changed without editing the interaction controller.
 
 ## Interaction state
 
@@ -199,4 +209,4 @@ cannot be meaningfully exercised in the default DOM-only unit environment.
 - vector glyph parsing
 - signed-distance-field text rendering
 - Worker/OffscreenCanvas execution
-- final ambient chaos art direction
+- final validation and tuning of the ambient art direction

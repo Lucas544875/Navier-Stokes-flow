@@ -88,6 +88,7 @@ export class FluidSolver {
   private readonly settings: SolverSettings;
   private resources: FluidResources | undefined;
   private elapsed = 0;
+  private inletSpeedScale = 1;
 
   private constructor(
     device: GPUDevice,
@@ -232,6 +233,11 @@ export class FluidSolver {
     this.size.height = size.height;
     this.resources = this.createResources(size);
     this.updateSimUniforms(1 / 60, this.elapsed);
+  }
+
+  setInletSpeedScale(scale: number): void {
+    this.inletSpeedScale = Math.max(0, scale);
+    this.updateSimUniforms(0, this.elapsed);
   }
 
   step(
@@ -681,7 +687,7 @@ export class FluidSolver {
         deltaTime,
         this.settings.curlStrength,
         elapsed,
-        0,
+        this.settings.inletSpeed * this.inletSpeedScale,
       ]),
     );
   }

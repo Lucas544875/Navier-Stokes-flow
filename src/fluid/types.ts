@@ -23,6 +23,8 @@ export interface SolverSettings {
   velocityDissipation: number;
   dyeDissipation: number;
   curlStrength: number;
+  /** Prescribed right-to-left inlet speed in viewport-heights per second. */
+  inletSpeed: number;
 }
 
 export interface ObstacleMask {
@@ -38,6 +40,7 @@ export const DEFAULT_SOLVER_SETTINGS: SolverSettings = {
   velocityDissipation: 1,
   dyeDissipation: 0.996,
   curlStrength: 1,
+  inletSpeed: 0.3,
 };
 
 export function chooseSimulationSize(

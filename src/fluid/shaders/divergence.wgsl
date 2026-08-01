@@ -13,9 +13,10 @@ struct SimUniforms {
 @group(0) @binding(3) var outputTexture: texture_storage_2d<r32float, write>;
 
 fn solid(coordinate: vec2<i32>, maximum: vec2<i32>) -> bool {
-  if (coordinate.x < 0 || coordinate.y < 0 || coordinate.x > maximum.x || coordinate.y > maximum.y) {
+  if (coordinate.y <= 0 || coordinate.y >= maximum.y) {
     return true;
   }
+  if (coordinate.x < 0 || coordinate.x > maximum.x) { return false; }
   return textureLoad(obstacleTexture, coordinate, 0).r > 0.5;
 }
 

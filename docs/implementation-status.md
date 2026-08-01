@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-07-31
+Last updated: 2026-08-01
 
 Status values: `done`, `in progress`, `planned`.
 
@@ -12,7 +12,7 @@ Status values: `done`, `in progress`, `planned`.
 | Fluid resource lifecycle | done | Grid-sized texture pairs are recreated on viewport tier changes |
 | Stable-fluid compute passes | done | Advection, curl, divergence, pressure, projection, boundary WGSL |
 | Binary text obstacle | done | Per-glyph threshold mask uploads as `r8unorm` |
-| No-slip boundary | done | Solid and outer-wall velocity is zero; normal projection removed |
+| Mixed outer boundary | done | No-slip glyph/top/bottom walls with open left/right flow boundaries |
 | Kinematic viscosity | done | Implicit velocity diffusion with configurable `ν` and iteration count |
 | Sharp text presentation | done | Self-hosted DINish Black v4.007 renders independent glyphs on a high-DPI Canvas 2D overlay |
 | Text editing | done | Sanitized, debounced input preserves an empty obstacle state |
@@ -20,15 +20,15 @@ Status values: `done`, `in progress`, `planned`.
 | Glyph rotation | done | Centre grabs translate; outer grabs rotate with a circular guide |
 | Pointer fluid input | done | Button-independent pointer motion injects velocity and dye |
 | Ambient forcing extension | done | Solver-independent `ForcingProgram` and replaceable default |
-| Automated unit/type/build checks | done | 24 tests plus typecheck and production build via `npm run verify` |
+| Automated unit/type/build checks | done | 27 tests plus typecheck and production build via `npm run verify` |
 | WebGPU browser smoke test | planned | Manual or Playwright-compatible GPU environment |
 | Performance tuning | planned | Stable frame pacing on representative desktop/mobile GPUs |
-| Final chaos art direction | planned | Replace/tune default forcing without solver changes |
+| Final chaos art direction | in progress | Uniform right-edge inlet with independent white dye tracers; visual tuning remains |
 
 ## Current milestone
 
-Run the complete vertical slice in a real WebGPU browser, then tune numerical
-parameters and frame pacing from captured results.
+Validate the wind-tunnel flow in a real WebGPU browser, then tune smoke-line
+spacing, flow strength, dye drain, and frame pacing from captured results.
 
 ## Update protocol
 

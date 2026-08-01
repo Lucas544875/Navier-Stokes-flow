@@ -21,13 +21,11 @@ struct DiffusionUniforms {
 @group(0) @binding(5) var outputTexture: texture_storage_2d<rgba16float, write>;
 
 fn isSolid(coordinate: vec2<i32>, maximum: vec2<i32>) -> bool {
-  if (
-    coordinate.x <= 0 ||
-    coordinate.y <= 0 ||
-    coordinate.x >= maximum.x ||
-    coordinate.y >= maximum.y
-  ) {
+  if (coordinate.y <= 0 || coordinate.y >= maximum.y) {
     return true;
+  }
+  if (coordinate.x < 0 || coordinate.x > maximum.x) {
+    return false;
   }
   return textureLoad(obstacleTexture, coordinate, 0).r > 0.5;
 }
@@ -36,7 +34,11 @@ fn estimateAt(coordinate: vec2<i32>, maximum: vec2<i32>) -> vec2<f32> {
   if (isSolid(coordinate, maximum)) {
     return vec2<f32>(0.0);
   }
-  return textureLoad(estimateTexture, coordinate, 0).xy;
+  return textureLoad(
+    estimateTexture,
+    clamp(coordinate, vec2<i32>(0), maximum),
+    0,
+  ).xy;
 }
 
 @compute @workgroup_size(8, 8)

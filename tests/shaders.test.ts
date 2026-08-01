@@ -53,4 +53,28 @@ describe("WGSL shader harness", () => {
       expect(source).not.toMatch(componentCompoundAssignment);
     }
   });
+
+  it("keeps the wind-tunnel sides open and the top and bottom solid", () => {
+    expect(boundary).toContain(
+      "let isOuterWall = coordinate.y == 0 || coordinate.y == maximum.y;",
+    );
+    expect(boundary).not.toContain("coordinate.x == 0");
+    expect(boundary).toContain("if (coordinate.x == maximum.x)");
+    expect(boundary).toContain(
+      "-max(0.0, sim.inletSpeed) * sim.resolution.y",
+    );
+
+    const horizontalBoundaryShaders = [
+      boundary,
+      diffuse,
+      divergence,
+      gradient,
+      pressure,
+    ];
+    const openSideCondition =
+      /coordinate\.x < 0\s*\|\|\s*coordinate\.x > maximum\.x\)\s*\{\s*return false;/;
+    for (const source of horizontalBoundaryShaders) {
+      expect(source).toMatch(openSideCondition);
+    }
+  });
 });

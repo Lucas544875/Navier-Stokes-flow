@@ -1,4 +1,4 @@
-import { OrbitingForcingProgram } from "../forcing/orbiting";
+import { WindTunnelForcingProgram } from "../forcing/wind-tunnel";
 import type { ForcingProgram } from "../forcing/types";
 import { FluidSolver } from "../fluid/solver";
 import {
@@ -73,10 +73,11 @@ export class AppController {
     forcing?: ForcingProgram,
   ) {
     this.overlay = new TextOverlayRenderer(elements.textCanvas);
-    this.forcing = forcing ?? new OrbitingForcingProgram();
+    this.forcing = forcing ?? new WindTunnelForcingProgram();
     this.reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    this.solver.setInletSpeedScale(this.reducedMotion ? 0.22 : 1);
   }
 
   static async create(elements: AppElements): Promise<AppController> {
@@ -132,7 +133,7 @@ export class AppController {
         simulationSize: this.solver.size,
         reducedMotion: this.reducedMotion,
       });
-      const impulses = [...ambient, ...this.queuedImpulses];
+      const impulses = [...this.queuedImpulses, ...ambient];
       this.queuedImpulses = [];
       this.solver.step(deltaTime, this.elapsed, impulses);
     } else if (
@@ -361,6 +362,7 @@ export class AppController {
     event: MediaQueryListEvent,
   ): void => {
     this.reducedMotion = event.matches;
+    this.solver.setInletSpeedScale(this.reducedMotion ? 0.22 : 1);
   };
 
   private async resizeAndRebuild(): Promise<void> {
