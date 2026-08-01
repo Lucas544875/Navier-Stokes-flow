@@ -185,6 +185,10 @@ and underscores, limited to 18 characters. Updates are debounced before the
 same transactional obstacle rebuild is run. An empty value is preserved and
 produces an empty obstacle field rather than restoring the default word.
 
+The Wind toggle controls the two autonomous inputs as one unit. Disabling it
+sets the prescribed inlet-speed scale to zero and skips white tracer impulses;
+the existing simulated state and pointer interaction continue to evolve.
+
 ## Failure and lifecycle handling
 
 - Missing WebGPU produces a visible unsupported-environment message.

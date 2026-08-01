@@ -38,3 +38,5 @@ npm run verify
   it. Simulation time pauses until the new obstacle has been uploaded and
   projected.
 - Move the pointer outside the letters to push the fluid and inject colour.
+- Use the Wind toggle to stop or resume both the uniform inlet and white dye
+  tracers.

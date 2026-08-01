@@ -146,6 +146,52 @@ input {
   box-shadow: 0 0 0 1px rgb(190 231 255 / 80%);
 }
 
+.wind-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.45rem;
+  padding: 0.48rem 0.68rem;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 0.25rem;
+  color: rgb(244 241 233 / 72%);
+  background: rgb(10 11 15 / 68%);
+  backdrop-filter: blur(18px);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.wind-toggle::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: rgb(168 235 255 / 95%);
+  box-shadow: 0 0 0.55rem rgb(111 218 255 / 55%);
+  content: "";
+}
+
+.wind-toggle.is-off {
+  color: rgb(244 241 233 / 44%);
+}
+
+.wind-toggle.is-off::before {
+  background: rgb(244 241 233 / 24%);
+  box-shadow: none;
+}
+
+.wind-toggle:hover {
+  border-color: rgb(255 255 255 / 28%);
+  color: #f4f1e9;
+}
+
+.wind-toggle:focus-visible {
+  outline: 1px solid rgb(190 231 255 / 80%);
+  outline-offset: 2px;
+}
+
 .hint {
   position: absolute;
   z-index: 3;

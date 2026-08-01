@@ -44,6 +44,7 @@ interface AppElements {
   fluidCanvas: HTMLCanvasElement;
   textCanvas: HTMLCanvasElement;
   wordInput: HTMLInputElement;
+  windToggle: HTMLButtonElement;
   status: HTMLDivElement;
 }
 
@@ -65,6 +66,7 @@ export class AppController {
   private inputTimer = 0;
   private boundaryGeneration = 0;
   private reducedMotion = false;
+  private windEnabled = true;
   private fatalError = false;
 
   private constructor(
@@ -77,7 +79,7 @@ export class AppController {
     this.reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    this.solver.setInletSpeedScale(this.reducedMotion ? 0.22 : 1);
+    this.syncWindControl();
   }
 
   static async create(elements: AppElements): Promise<AppController> {
@@ -112,6 +114,7 @@ export class AppController {
     canvas.addEventListener("pointercancel", this.onPointerCancel);
     canvas.addEventListener("pointerleave", this.onPointerLeave);
     this.elements.wordInput.addEventListener("input", this.onWordInput);
+    this.elements.windToggle.addEventListener("click", this.onWindToggle);
     window.addEventListener("resize", this.onResize, { passive: true });
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     window
@@ -127,12 +130,14 @@ export class AppController {
 
     if (this.state === "running") {
       this.elapsed += deltaTime;
-      const ambient = this.forcing.update({
-        elapsed: this.elapsed,
-        deltaTime,
-        simulationSize: this.solver.size,
-        reducedMotion: this.reducedMotion,
-      });
+      const ambient = this.windEnabled
+        ? this.forcing.update({
+            elapsed: this.elapsed,
+            deltaTime,
+            simulationSize: this.solver.size,
+            reducedMotion: this.reducedMotion,
+          })
+        : [];
       const impulses = [...this.queuedImpulses, ...ambient];
       this.queuedImpulses = [];
       this.solver.step(deltaTime, this.elapsed, impulses);
@@ -362,8 +367,30 @@ export class AppController {
     event: MediaQueryListEvent,
   ): void => {
     this.reducedMotion = event.matches;
-    this.solver.setInletSpeedScale(this.reducedMotion ? 0.22 : 1);
+    this.syncWindControl();
   };
+
+  private readonly onWindToggle = (): void => {
+    this.windEnabled = !this.windEnabled;
+    this.syncWindControl();
+  };
+
+  private syncWindControl(): void {
+    const speedScale = this.windEnabled
+      ? this.reducedMotion
+        ? 0.22
+        : 1
+      : 0;
+    this.solver.setInletSpeedScale(speedScale);
+    this.elements.windToggle.setAttribute(
+      "aria-pressed",
+      String(this.windEnabled),
+    );
+    this.elements.windToggle.textContent = this.windEnabled
+      ? "Wind on"
+      : "Wind off";
+    this.elements.windToggle.classList.toggle("is-off", !this.windEnabled);
+  }
 
   private async resizeAndRebuild(): Promise<void> {
     const bounds = this.elements.fluidCanvas.getBoundingClientRect();

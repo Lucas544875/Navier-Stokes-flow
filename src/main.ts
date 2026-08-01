@@ -4,12 +4,14 @@ import { AppController } from "./app/controller";
 const fluidCanvas = requireElement("fluid-canvas", HTMLCanvasElement);
 const textCanvas = requireElement("text-canvas", HTMLCanvasElement);
 const wordInput = requireElement("word-input", HTMLInputElement);
+const windToggle = requireElement("wind-toggle", HTMLButtonElement);
 const status = requireElement("status", HTMLDivElement);
 
 void AppController.create({
   fluidCanvas,
   textCanvas,
   wordInput,
+  windToggle,
   status,
 }).catch((error: unknown) => {
   status.textContent =
